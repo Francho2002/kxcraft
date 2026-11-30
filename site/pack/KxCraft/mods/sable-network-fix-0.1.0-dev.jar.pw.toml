@@ -1,6 +1,6 @@
 name = "Sable: UDP Fix"
 filename = "sable-network-fix-0.1.0-dev.jar"
-side = "both"
+side = "client"
 
 [download]
 url = "https://raw.githubusercontent.com/Francho2002/kxcraft/0c7c15ad3e95e1fde8df9baab60e56229f4133fa/binaries/mods/sable-network-fix-0.1.0-dev.jar"

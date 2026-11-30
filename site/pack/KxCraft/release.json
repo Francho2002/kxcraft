@@ -3,7 +3,7 @@
   "state": "PUBLISHED",
   "releaseVersion": "1.0.21",
   "packTomlUrl": "https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml",
-  "packTomlSha256": "ef4e181319f8f14e778e9b80bb85d583d125a3f02bf15edb678a1cc74073c0e3",
+  "packTomlSha256": "037ce763d28bf5b795789cac9475a1d529c68042b5f3005bc5308a93d18f35eb",
   "modCount": 223,
   "indexEntryCount": 223,
   "requestedClientModCount": 223,
@@ -18,7 +18,7 @@
   "zipSeededPreservedModCount": 0,
   "rawBinaryCommit": "0c7c15ad3e95e1fde8df9baab60e56229f4133fa",
   "exactSourceBlockerCount": 0,
-  "sourceMapSha256": "57df26b145094880a94017e131d20f31f44fe228e377f7682f8b2ae684515d1e",
+  "sourceMapSha256": "2ad913f886f5f697cce75b3a8f96e22058e45b41331bd382f477b71db62feb06",
   "completeRequestedInventory": true,
   "blockedMod": null,
   "blocker": null,
@@ -65,7 +65,7 @@
     "sha256": "100c3746d61f0d0b399e2cce54a64b7b65db5fd102647238d25f59930ae9048f",
     "reason": "Immutable HTTPS source absent; runtime validation incomplete."
   },
-  "packwizSha256": "306c8bb8fe0830b109bd98ef668f7fdae4d741e17dc4b1de91b48a76a7f8cc8c",
+  "packwizSha256": "f79f054b53d9cf5f6036aef52a7cb9a4a3b1ba03accc49651427e30a371223c3",
   "noTimeoutDecision": "Remove NoTimeOut 1.0.1 from the 1.0.21 candidate server delta only; retain Packet Fixer 3.3.1. No live server files were modified.",
   "packagePublicationBlocker": null,
   "runtimeValidation": {
