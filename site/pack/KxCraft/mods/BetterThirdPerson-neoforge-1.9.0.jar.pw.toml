@@ -1,0 +1,8 @@
+name = "Better Third Person"
+filename = "BetterThirdPerson-neoforge-1.9.0.jar"
+side = "client"
+
+[download]
+url = "https://mediafilez.forgecdn.net/files/5833/474/BetterThirdPerson-neoforge-1.9.0.jar"
+hash-format = "sha256"
+hash = "2e74076c67a78f16d696ec9ad1e3138d6ed1418544b297dbe3f4ad9cd791d059"

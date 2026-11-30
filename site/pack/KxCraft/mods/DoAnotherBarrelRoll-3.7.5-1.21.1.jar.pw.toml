@@ -1,0 +1,8 @@
+name = "Do Another Barrel Roll"
+filename = "DoAnotherBarrelRoll-3.7.5-1.21.1.jar"
+side = "client"
+
+[download]
+url = "https://mediafilez.forgecdn.net/files/9588/552/DoAnotherBarrelRoll-3.7.5-1.21.1.jar"
+hash-format = "sha256"
+hash = "7a3aa180daacabfacbbafcae9f94961281e90e65f0f000ddf63235564edea743"

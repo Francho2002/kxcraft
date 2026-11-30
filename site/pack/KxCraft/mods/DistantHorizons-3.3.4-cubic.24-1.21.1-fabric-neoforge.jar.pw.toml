@@ -1,0 +1,8 @@
+name = "Better Distant Horizons"
+filename = "DistantHorizons-3.3.4-cubic.24-1.21.1-fabric-neoforge.jar"
+side = "client"
+
+[download]
+url = "https://mediafilez.forgecdn.net/files/9837/709/DistantHorizons-3.3.4-cubic.24-1.21.1-fabric-neoforge.jar"
+hash-format = "sha256"
+hash = "b808d8d35ccf7eded4342332cda0999bb3e1759737bec5e529b831fff66c9092"

@@ -1,0 +1,8 @@
+name = "Brutal Bosses"
+filename = "brutalbosses-1.21.1-8.7.jar"
+side = "client"
+
+[download]
+url = "https://mediafilez.forgecdn.net/files/9796/921/brutalbosses-1.21.1-8.7.jar"
+hash-format = "sha256"
+hash = "3bd76cc53fd7e4934b8aa6929221fa6f20f7f0150c9a8ee11a927ff0fefc5085"

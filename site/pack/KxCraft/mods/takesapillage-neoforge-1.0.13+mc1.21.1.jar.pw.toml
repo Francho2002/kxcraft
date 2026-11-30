@@ -1,0 +1,8 @@
+name = "It Takes a Pillage Continuation"
+filename = "takesapillage-neoforge-1.0.13+mc1.21.1.jar"
+side = "client"
+
+[download]
+url = "https://mediafilez.forgecdn.net/files/9018/153/takesapillage-neoforge-1.0.13%2Bmc1.21.1.jar"
+hash-format = "sha256"
+hash = "9856f3ec50a9182cdd768f12f1a0477f4cebe78bb1adb5422588f1f742f94b10"

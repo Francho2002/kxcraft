@@ -1,0 +1,8 @@
+name = "Sable - Make it Compatible"
+filename = "make-it-compatible-sable-neoforge-1.21.1-1.4.2.jar"
+side = "client"
+
+[download]
+url = "https://mediafilez.forgecdn.net/files/9837/697/make-it-compatible-sable-neoforge-1.21.1-1.4.2.jar"
+hash-format = "sha256"
+hash = "0b487bb1e9abc268fb30a7de7ed7abc67fb855bd932c87be992ff8a32152c622"
