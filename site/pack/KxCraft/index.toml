@@ -81,13 +81,13 @@ hash = "27fa63cd133dd37da5beac6663f7bcab3309c1a897a25acd75b3bd8689905fa9"
 metafile = true
 
 [[files]]
-file = "mods/azimuth-1.4.10.jar.pw.toml"
-hash = "2548721333684e2e15cbcdbe923cc2066772b3a5fc7d03203d0d3aa6b6a96923"
+file = "mods/astralrealms-neoforge-1.4.1.jar.pw.toml"
+hash = "153db41ff559ab995668f51e3c1c7212133b02e1e6aac4b36da1f71b6d7d29a4"
 metafile = true
 
 [[files]]
-file = "mods/backpack-side-gui-kots-1.21.1-2.1.2-neoforge-1.21.1.jar.pw.toml"
-hash = "b2a8e7f69914c813064f4930bd0df7ff4d090851d0cb8e0dbbf7cad63458d73f"
+file = "mods/azimuth-1.4.10.jar.pw.toml"
+hash = "2548721333684e2e15cbcdbe923cc2066772b3a5fc7d03203d0d3aa6b6a96923"
 metafile = true
 
 [[files]]
@@ -506,8 +506,8 @@ hash = "0e4f89480d0ed1ac2b325a169ec118ad42ca8a73d07b697611511204e964fd42"
 metafile = true
 
 [[files]]
-file = "mods/DistantHorizons-3.3.4-cubic.24-1.21.1-fabric-neoforge.jar.pw.toml"
-hash = "553cfb710f2f625976027b96ab0956f28da3ff55d5c24aa96e7c4e1307a7ba6c"
+file = "mods/DistantHorizons-3.3.3-1.21.1-fabric-neoforge.jar.pw.toml"
+hash = "813ae20f776e319d3abd4f3189b59b413bfbee6ba08a00eada6f0770f676855b"
 metafile = true
 
 [[files]]
@@ -926,6 +926,11 @@ hash = "2554db97b099ff265e839b7cea23f6ea41f6cd22507d9fee51ed9bf832a85474"
 metafile = true
 
 [[files]]
+file = "mods/sable-network-fix-0.1.0-dev.jar.pw.toml"
+hash = "ef28f539b2f44e41a611b16ecbc906d1c9dc9285a39528fcd747c8eadade54b6"
+metafile = true
+
+[[files]]
 file = "mods/sablefloaters-0.0.6.jar.pw.toml"
 hash = "1aa6cb4ebc1a0ff7e40acfca1519bba1af1956140e396a24d6dfcc3274c08001"
 metafile = true
@@ -1013,6 +1018,11 @@ metafile = true
 [[files]]
 file = "mods/tfmg-1.21.1-1.2.4b-community.jar.pw.toml"
 hash = "d3344dcae46a29aa00085eb28b60a045f8ab5712e37cff09553f1278556effc5"
+metafile = true
+
+[[files]]
+file = "mods/the_strong_vindicator-1.0.0-neoforge-1.21.1.jar.pw.toml"
+hash = "7dcec0db6ea31430f2aaba04b4e5029fd3f14d8ca40e0bef08b4df38cca639f6"
 metafile = true
 
 [[files]]
@@ -1108,8 +1118,4 @@ metafile = true
 [[files]]
 file = "mods/YungsApi-1.21.1-NeoForge-5.1.9.jar.pw.toml"
 hash = "72ab41a09bf8b5b64787880fef38c9a32232abeafc07bb17f5650659e6d769a0"
-metafile = true
-[[files]]
-file = "mods/sable-network-fix-0.1.0-dev.jar.pw.toml"
-hash = "ef28f539b2f44e41a611b16ecbc906d1c9dc9285a39528fcd747c8eadade54b6"
 metafile = true

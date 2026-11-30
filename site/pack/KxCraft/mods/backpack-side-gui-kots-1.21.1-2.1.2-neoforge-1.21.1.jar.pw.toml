@@ -1,8 +1,0 @@
-name = "Backpack Side GUI - KOTS"
-filename = "backpack-side-gui-kots-1.21.1-2.1.2-neoforge-1.21.1.jar"
-side = "client"
-
-[download]
-url = "https://mediafilez.forgecdn.net/files/9431/672/backpack-side-gui-kots-1.21.1-2.1.2-neoforge-1.21.1.jar"
-hash-format = "sha256"
-hash = "85cc99a5a20b3bb53a46d333a0003e952b339ad4225bcdb2e3f7cb0bd017f177"

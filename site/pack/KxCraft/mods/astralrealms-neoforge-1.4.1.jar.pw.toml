@@ -1,0 +1,7 @@
+name = "Astral Realms: Elemental Magic"
+filename = "astralrealms-neoforge-1.4.1.jar"
+side = "client"
+[download]
+url = "https://mediafilez.forgecdn.net/files/9887/788/astralrealms-neoforge-1.4.1.jar"
+hash-format = "sha256"
+hash = "e65caf8ca107bdf110297d2ae75cc209a64620f4b8094f27fc5742917c98ac5f"

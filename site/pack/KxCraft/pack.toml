@@ -1,6 +1,6 @@
 name = "KxCraft"
 author = "KxCraft"
-version = "1.0.21"
+version = "1.0.22"
 pack-format = "packwiz:1.1.0"
 
 [versions]
@@ -10,4 +10,4 @@ neoforge = "21.1.265"
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "f79f054b53d9cf5f6036aef52a7cb9a4a3b1ba03accc49651427e30a371223c3"
+hash = "c6ceff4f424c62f68685033cd312c535ccb21397b150d0fbd9be462ac38a346e"

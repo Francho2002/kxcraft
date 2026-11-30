@@ -1,0 +1,7 @@
+name = "Ill-Tempered"
+filename = "the_strong_vindicator-1.0.0-neoforge-1.21.1.jar"
+side = "client"
+[download]
+url = "https://mediafilez.forgecdn.net/files/9696/652/the_strong_vindicator-1.0.0-neoforge-1.21.1.jar"
+hash-format = "sha256"
+hash = "48510916b3d86d822576c570ff7918f30f9bd419b60e85c0de508c4a8d2516f2"
