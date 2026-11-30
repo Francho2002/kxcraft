@@ -59,14 +59,9 @@
   "packageSourceVersion": "1.0.20",
   "packageInstallability": "Automatic update to KxCraft 1.0.21 uses the signed production manifest sequence 13. This ZIP is a lightweight Prism import package.",
   "candidatePublicationBlocker": null,
-  "heldMod": {
-    "modId": "sable_network_fix",
-    "version": "0.1.0-dev",
-    "sha256": "100c3746d61f0d0b399e2cce54a64b7b65db5fd102647238d25f59930ae9048f",
-    "reason": "Immutable HTTPS source absent; runtime validation incomplete."
-  },
+  "heldMod": null,
   "packwizSha256": "f79f054b53d9cf5f6036aef52a7cb9a4a3b1ba03accc49651427e30a371223c3",
-  "noTimeoutDecision": "Remove NoTimeOut 1.0.1 from the 1.0.21 candidate server delta only; retain Packet Fixer 3.3.1. No live server files were modified.",
+  "noTimeoutDecision": "NoTimeOut 1.0.1 removed by the KxCraft 1.0.21 server delta; Packet Fixer 3.3.1 retained. The delta was applied while the original server was stopped.",
   "packagePublicationBlocker": null,
   "runtimeValidation": {
     "moreMobVariants": "FAILED_ON_INITIAL_DEDICATED_START_AND_EXCLUDED",
@@ -77,8 +72,25 @@
     "snfSnapshotsAndFallback": "NOT_TESTED",
     "clientRuntime": "NOT_TESTED_OWNER_WAIVED",
     "serverDatapackAndIntegrationErrors": "OBSERVED_AFTER_DONE_NOT_CLASSIFIED_AGAINST_BASELINE",
-    "note": "Owner authorized skipping further checks. Experimental server reached Done with SNF overlay; no player-session UDP or fallback validation."
+    "note": "The isolated candidate server reached Done with the SNF overlay. No client session tested UDP authentication, snapshots, reconnection, or TCP fallback; the original server was not started after applying the delta."
   },
   "snfBinaryCommit": "0c7c15ad3e95e1fde8df9baab60e56229f4133fa",
-  "snfSha256": "100c3746d61f0d0b399e2cce54a64b7b65db5fd102647238d25f59930ae9048f"
+  "snfSha256": "100c3746d61f0d0b399e2cce54a64b7b65db5fd102647238d25f59930ae9048f",
+  "snfPublication": {
+    "modId": "sable_network_fix",
+    "version": "0.1.0-dev",
+    "sha256": "100c3746d61f0d0b399e2cce54a64b7b65db5fd102647238d25f59930ae9048f",
+    "immutableSource": "https://raw.githubusercontent.com/Francho2002/kxcraft/0c7c15ad3e95e1fde8df9baab60e56229f4133fa/binaries/mods/sable-network-fix-0.1.0-dev.jar",
+    "authorizedByOwner": true
+  },
+  "serverApplication": {
+    "state": "APPLIED_TO_STOPPED_SERVER",
+    "removedJarCount": 4,
+    "addedJarCount": 14,
+    "resultingJarCount": 212,
+    "archiveCreated": true,
+    "worldOrPlayerDataModified": false,
+    "mainServerStarted": false,
+    "appliedAt": "2026-11-30T02:25:01-03:00"
+  }
 }
