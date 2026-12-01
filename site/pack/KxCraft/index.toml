@@ -796,11 +796,6 @@ hash = "4f8f10de6cdf9bf55a9cf8a30da51ac39da4614583bcf84a3cdcf224fb39e307"
 metafile = true
 
 [[files]]
-file = "mods/packetfixer-3.3.1-1.20.5-1.21.X-merged.jar.pw.toml"
-hash = "af8888f94f71d65a15722f515e86d9677014d5d62355fbd75ff562ea309a1ea7"
-metafile = true
-
-[[files]]
 file = "mods/Paxi-1.21.1-NeoForge-5.1.3.jar.pw.toml"
 hash = "0f3f2c0411de3cf289706b345f3bbd39073b90e001695ea27ce9cdb5df8283a1"
 metafile = true
