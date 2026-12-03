@@ -125,7 +125,7 @@
         "status": "REMOVED_FROM_PACKWIZ"
       }
     ],
-    "serverDiscoveryJar": "REMOVAL_STAGED_PENDING_PUBLICATION",
+    "serverDiscoveryJar": "REMOVED_WITH_VERIFIED_BACKUP",
     "ambushServerJar": "ALREADY_ARCHIVED_BEFORE_HOTFIX_2",
     "otherPackwizEntriesChanged": 0,
     "runtimeTests": "NOT_RUN"
