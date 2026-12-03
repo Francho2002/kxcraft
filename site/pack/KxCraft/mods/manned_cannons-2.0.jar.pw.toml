@@ -1,8 +1,0 @@
-name = "Create: Manned Cannons"
-filename = "manned_cannons-2.0.jar"
-side = "client"
-
-[download]
-url = "https://mediafilez.forgecdn.net/files/9767/219/manned_cannons-2.0.jar"
-hash-format = "sha256"
-hash = "7a60c2cd590e831b2c3e078cef8728d88d315195c26297cfb82907679aa0a1d7"

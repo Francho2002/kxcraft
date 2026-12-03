@@ -741,11 +741,6 @@ hash = "a617379343cb3aa598d5e55d881d59b9b1fa59e8fd8425afc568d9f99c397792"
 metafile = true
 
 [[files]]
-file = "mods/manned_cannons-2.0.jar.pw.toml"
-hash = "ff5814815fa30ea53e0066d9a2822a1f93043fe5aadbe3c8ebb815b4a3e5ffa8"
-metafile = true
-
-[[files]]
 file = "mods/minecolonies-1.1.1403-1.21.1.jar.pw.toml"
 hash = "9861f843f0a94a0b84b4ae7fb54f5b8eeb10a22bd5a8d5b10ebc2156963c995f"
 metafile = true
