@@ -3,27 +3,27 @@
   "state": "PUBLISHED",
   "releaseVersion": "1.0.22",
   "packTomlUrl": "https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml",
-  "packTomlSha256": "0c271f2a288789b0230a20d23c5556a2fd351a0083c8f55219f84539a641f50d",
-  "modCount": 222,
-  "indexEntryCount": 222,
-  "requestedClientModCount": 222,
-  "requestedServerOfficialModCount": 206,
-  "stagedClientModCount": 222,
-  "stagedServerJarCount": 211,
-  "stagedServerOfficialCount": 206,
+  "packTomlSha256": "839526e61308774c606f315dc92f57eec2c77f66a7a1e4b5c8703df8edf36a30",
+  "modCount": 220,
+  "indexEntryCount": 220,
+  "requestedClientModCount": 220,
+  "requestedServerOfficialModCount": 205,
+  "stagedClientModCount": 220,
+  "stagedServerJarCount": 210,
+  "stagedServerOfficialCount": 205,
   "preservedServerExtraCount": 5,
   "downloadableGitHubModCount": 23,
-  "downloadableModrinthModCount": 157,
-  "downloadableCurseForgeModCount": 42,
+  "downloadableModrinthModCount": 156,
+  "downloadableCurseForgeModCount": 41,
   "zipSeededPreservedModCount": 0,
   "rawBinaryCommit": "0c7c15ad3e95e1fde8df9baab60e56229f4133fa",
   "exactSourceBlockerCount": 0,
-  "sourceMapSha256": "05868b8995cd7b3e07382bebecc17c7b9bb0fffd834fab8f10ddf0a9ccb5fd46",
+  "sourceMapSha256": "5a0d226b1c17cf596449f94bea89a84029aad323962c1b479b578221c8d5702c",
   "completeRequestedInventory": true,
   "blockedMod": null,
   "blocker": null,
   "unresolvedRequestedModCount": 0,
-  "releaseReadiness": "HOTFIX_2_PUBLISHED_FUNCTIONAL_TESTS_NOT_RUN",
+  "releaseReadiness": "HOTFIX_3_PUBLISHED_RUNTIME_TESTS_NOT_RUN",
   "dependencyBlocker": null,
   "localOnlyModCount": 0,
   "ftbQuestsIncluded": false,
@@ -36,13 +36,13 @@
   "packageLength": 270539337,
   "packageSha256": "ee37632c637f6313e13b9a9be8722cffea09063d33e3d83f2bf55d437042fad7",
   "carryForwardRetirement": "NoTimeOut 1.0.1 restored server-side as a local extra; Packet Fixer 3.3.1 removed from client Packwiz and server.",
-  "dependencyAuditState": "Create: Manned Cannons removed from Packwiz. Server copies of Manned Cannons and AMBUSH were already archived before Hotfix 2. No Hotfix 2 runtime test was run.",
+  "dependencyAuditState": "AMBUSH 1.1.9 and Create Aeronautics: Discovery 2.3.0 removed from client Packwiz. AMBUSH was already absent from the server. Discovery server JAR removal is staged separately with backup; no runtime test was run.",
   "candidateExpected": {
-    "clientMods": 222,
-    "clientIndexedMods": 222,
-    "serverOfficialJars": 206,
-    "serverStagedOfficialJars": 206,
-    "serverActualJarsWithPreservedExtras": 211
+    "clientMods": 220,
+    "clientIndexedMods": 220,
+    "serverOfficialJars": 205,
+    "serverStagedOfficialJars": 205,
+    "serverActualJarsWithPreservedExtras": 210
   },
   "loconauticsRetained": true,
   "magnumTorchRetired": true,
@@ -57,16 +57,16 @@
     "added": "Sable: Ragdoll Corpse 0.4.0"
   },
   "packageSourceVersion": "1.0.21",
-  "packageInstallability": "KxCraft.zip is the stable lightweight Prism import shell; permanent Packwiz channel KxCraft sequence 16 supplies 222 mods.",
+  "packageInstallability": "KxCraft.zip is the unchanged lightweight Prism import shell; permanent Packwiz channel KxCraft sequence 17 supplies 220 mods.",
   "candidatePublicationBlocker": null,
   "heldMod": null,
   "packwizSha256": "c6ceff4f424c62f68685033cd312c535ccb21397b150d0fbd9be462ac38a346e",
   "noTimeoutDecision": "NoTimeOut 1.0.1 restored to the server; Packet Fixer 3.3.1 removed from server and client Packwiz. SNF unchanged.",
   "packagePublicationBlocker": null,
   "runtimeValidation": {
-    "client": "NOT_RUN_FOR_HOTFIX_2",
-    "server": "NOT_RUN_FOR_HOTFIX_2",
-    "packwizInstall": "STATIC_GATE_ONLY_FOR_HOTFIX_2",
+    "client": "NOT_RUN_FOR_HOTFIX_3",
+    "server": "NOT_RUN_FOR_HOTFIX_3",
+    "packwizInstall": "STATIC_GATE_ONLY_FOR_HOTFIX_3",
     "world": "NOT_USED",
     "liveServer": "NOT_STARTED",
     "isolatedRuntime": "PASS_ISOLATED_SERVER_START",
@@ -100,5 +100,26 @@
     "preservedExtraCount": 5,
     "ambush": "ALREADY_ARCHIVED",
     "mannedCannons": "ALREADY_ARCHIVED"
-  }
+  },
+  "hotfix3": {
+    "clientRemoved": [
+      {
+        "name": "AMBUSH",
+        "filename": "ambush-1.1.9.jar",
+        "sha256": "595dc48c5fefbec3a008f01b93598cbada1c5a1e80fc3cdbbd30c2ab53931314",
+        "status": "REMOVED_FROM_PACKWIZ"
+      },
+      {
+        "name": "Create Aeronautics: Discovery",
+        "filename": "aeronauticsdiscovery-2.3.0.jar",
+        "sha256": "f84c16b01da7de19062a75e31898816a436352138a467e8a2f099aac166b00c3",
+        "status": "REMOVED_FROM_PACKWIZ"
+      }
+    ],
+    "serverDiscoveryJar": "REMOVAL_STAGED_PENDING_PUBLICATION",
+    "ambushServerJar": "ALREADY_ARCHIVED_BEFORE_HOTFIX_2",
+    "otherPackwizEntriesChanged": 0,
+    "runtimeTests": "NOT_RUN"
+  },
+  "updaterSequence": 17
 }

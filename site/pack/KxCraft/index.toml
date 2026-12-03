@@ -41,11 +41,6 @@ hash = "d11754fada29fa29566d2bf039025150ef5805581cde48a2a13182fea6321153"
 metafile = true
 
 [[files]]
-file = "mods/aeronauticsdiscovery-2.3.0.jar.pw.toml"
-hash = "69e93a51abfb012ea882dc0504fcf659e0d73ce3fcd3ec5f3b60be6fc1c0bd31"
-metafile = true
-
-[[files]]
 file = "mods/aeroworks-1.5.0.jar.pw.toml"
 hash = "e3f787cadc54041020a9af86b8267a3f13772cef491ab6cb39fda301d17cde2e"
 metafile = true
@@ -58,11 +53,6 @@ metafile = true
 [[files]]
 file = "mods/AmbientSounds_NEOFORGE_v6.3.11_mc1.21.1.jar.pw.toml"
 hash = "62d99859bc25b9c4afe47ef3c327255d6fb42e4535fd5211d2a281d69877a8f1"
-metafile = true
-
-[[files]]
-file = "mods/ambush-1.1.9.jar.pw.toml"
-hash = "9fd89551181af814ab0e1c1c9027c07f7339187f725f5b24a662ed2afcb35715"
 metafile = true
 
 [[files]]
