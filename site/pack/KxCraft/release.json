@@ -36,7 +36,7 @@
   "packageLength": 270539337,
   "packageSha256": "ee37632c637f6313e13b9a9be8722cffea09063d33e3d83f2bf55d437042fad7",
   "carryForwardRetirement": "NoTimeOut 1.0.1 restored server-side as a local extra; Packet Fixer 3.3.1 removed from client Packwiz and server.",
-  "dependencyAuditState": "AMBUSH 1.1.9 and Create Aeronautics: Discovery 2.3.0 removed from client Packwiz. AMBUSH was already absent from the server. Discovery server JAR removal is staged separately with backup; no runtime test was run.",
+  "dependencyAuditState": "AMBUSH 1.1.9 and Create Aeronautics: Discovery 2.3.0 removed from client Packwiz. AMBUSH was already archived from the server; Discovery server JAR removed with a verified backup. No runtime test was run.",
   "candidateExpected": {
     "clientMods": 220,
     "clientIndexedMods": 220,
@@ -92,7 +92,16 @@
     "worldOrPlayerDataModified": false,
     "mainServerStarted": false,
     "appliedAt": "2026-11-30T04:47:52.2631792-03:00",
-    "backupCreated": true
+    "backupCreated": true,
+    "hotfix3": {
+      "state": "APPLIED_WITH_VERIFIED_BACKUP",
+      "removedJarCount": 1,
+      "resultingJarCount": 210,
+      "backupPath": "C:\\Users\\panch\\OneDrive\\Desktop\\KxCraft\\server\\_desechos\\KxCraft-1.0.22-hotfix3-discovery-20261202\\aeronauticsdiscovery-2.3.0.jar",
+      "backupSha256": "f84c16b01da7de19062a75e31898816a436352138a467e8a2f099aac166b00c3",
+      "worldOrPlayerDataModified": false,
+      "mainServerStarted": false
+    }
   },
   "serverStateBeforeHotfix2": {
     "jarCount": 211,
