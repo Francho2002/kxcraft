@@ -241,12 +241,16 @@ function Get-KxMapValue($Map, [string]$Key) {
 }
 
 function Assert-KxSourceUrl([string]$Url) {
+    if ($Url -match '(?i)(?:/|%2f)(?:\.|%2e){1,2}(?:/|%2f)') { throw "URL de fuente con segmento de ruta no permitido: $Url" }
     $uri = $null
     if (![Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri)) { throw "URL de fuente inválida: $Url" }
     if ($uri.Scheme -cne 'https' -or !$uri.IsDefaultPort -or $uri.UserInfo -or $uri.Query -or $uri.Fragment) { throw "La fuente debe ser HTTPS sin credenciales, query ni fragment: $Url" }
     $path = [Uri]::UnescapeDataString($uri.AbsolutePath)
     switch ($uri.Host.ToLowerInvariant()) {
-        'raw.githubusercontent.com' { if ($path -notmatch '^/Francho2002/kxcraft/[0-9a-f]{40}/binaries/mods/[^/]+\.jar$') { throw "URL raw de KxCraft no inmutable: $Url" } }
+        'raw.githubusercontent.com' {
+            $segments = @($path.Split('/') | Where-Object { $_ -ne '' })
+            if ($path -notmatch '^/Francho2002/kxcraft/[0-9a-f]{40}/binaries/mods/(?:[^/]+/)*[^/]+\.jar$' -or @($segments | Where-Object { $_ -in @('.','..') }).Count -gt 0) { throw "URL raw de KxCraft no inmutable: $Url" }
+        }
         'cdn.modrinth.com' { if ($path -notmatch '^/data/[A-Za-z0-9_-]+/versions/[A-Za-z0-9_-]+/[^/]+\.jar$') { throw "URL Modrinth no fijada a versión: $Url" } }
         { $_ -in @('edge.forgecdn.net', 'mediafilez.forgecdn.net') } { if ($path -notmatch '^/files/[0-9]{1,4}/[0-9]{1,4}/[^/]+\.jar$') { throw "URL CurseForge no fijada a archivo: $Url" } }
         default { throw "Host de descarga no autorizado: $($uri.Host)" }
