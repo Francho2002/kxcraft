@@ -1,26 +1,6 @@
 hash-format = "sha256"
 
 [[files]]
-file = "config/almostunified/duplicates.json"
-hash = "4211c8e1e09f5f465960c8c0ae917f71554aa2f7138a35b34b2546a92059f905"
-
-[[files]]
-file = "config/almostunified/startup.json"
-hash = "b4ce4d99b37a679b372fd2d5c34113f0b79adfe67a5b830e4fb5a20f47951278"
-
-[[files]]
-file = "config/almostunified/tags.json"
-hash = "cee6b2a19590733e8b1783b387b7aa330f9605c0d751291e879e7b8d1ffa54ef"
-
-[[files]]
-file = "config/almostunified/unification/kxcraft_steel.json"
-hash = "ae58912d4f38cefe88747802d7b079c71e7abef17c12bffe467e9898818f39ff"
-
-[[files]]
-file = "config/borninchaosoptimizer-common.toml"
-hash = "8ae9350a13f31f323c225d7fe36fe39acf4fea96fd794203d249019a7b79548c"
-
-[[files]]
 file = "mods/[1.21.1] SecurityCraft v1.10.2.1.jar.pw.toml"
 hash = "68a2be840372ce621b4fb649db378d3c525144911b94476f8f55163b12718eff"
 metafile = true
