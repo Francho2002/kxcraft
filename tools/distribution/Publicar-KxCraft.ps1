@@ -1292,7 +1292,8 @@ function Verify-KxRemoteSnapshot($Candidate, [string]$Commit, [bool]$VerifyAllJa
     try {
         $null = Invoke-KxWebRequestWithRetry 'https://francho2002.github.io/kxcraft/index.html' $htmlTemp 45 $headers
         $html = [IO.File]::ReadAllText($htmlTemp)
-        if (!$html.Contains(('href="' + $expectedPackageUrl + '"')) -or $html -notmatch ('(?i)SHA-256\s*<code>' + [regex]::Escape([string]$releaseRemote.packageSha256) + '</code>')) { throw 'El HTML público no enlaza el KxCraft.zip publicado o muestra otro SHA-256.' }
+        $pagePackage = [pscustomobject]@{ url='https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip'; sha256=[string]$releaseRemote.packageSha256 }
+        Assert-KxPublicPackagePinHtml $html $pagePackage $packageVersion 'HTML público'
     }
     finally { if (Test-Path -LiteralPath $htmlTemp) { Remove-Item -LiteralPath $htmlTemp -Force } }
     $packageTemp = Join-Path ([IO.Path]::GetTempPath()) ('kx-release-package-' + [Guid]::NewGuid().ToString('N') + '.zip')
