@@ -627,9 +627,12 @@ function Get-KxBaselinePackagePin($Snapshot) {
     $panels = [regex]::Matches($html,$panelPattern)
     if ($panels.Count -ne 1) { throw 'La página pública no contiene una única tarjeta de descarga de KxCraft; no se puede preparar un rollback seguro.' }
     $panel = $panels[0].Value
-    $links = [regex]::Matches($panel,'(?i)href="(?<url>https://github\.com/Francho2002/kxcraft/releases/(?:latest/download|download/kxc-[A-Za-z0-9.-]+)/KxCraft\.zip)"')
-    $hashes = [regex]::Matches($panel,'(?i)SHA-256\s*<code>(?<sha>[0-9a-f]{64})</code>')
-    if ($links.Count -ne 1 -or $hashes.Count -ne 1) { throw 'La tarjeta pública de KxCraft no fija un único ZIP y SHA-256 para el baseline; no se puede preparar un rollback seguro.' }
+    $packageUrlPattern = 'https://github\.com/Francho2002/kxcraft/releases/(?:latest/download|download/kxc-[A-Za-z0-9.-]+)/KxCraft\.zip'
+    $links = [regex]::Matches($panel,'(?i)href="(?<url>' + $packageUrlPattern + ')"')
+    $importSpanPattern = '(?is)<span\b(?=[^>]*\bid="kxcraft-import-url")[^>]*>(?<url>' + $packageUrlPattern + ')</span>'
+    $importSpans = [regex]::Matches($panel,$importSpanPattern)
+    $hashes = [regex]::Matches($panel,'(?i)SHA-256\s*<code\b[^>]*>(?<sha>[0-9a-f]{64})</code>')
+    if (($links.Count + $importSpans.Count) -ne 1 -or $hashes.Count -ne 1) { throw 'La tarjeta pública de KxCraft no fija un único ZIP y SHA-256 para el baseline; no se puede preparar un rollback seguro.' }
     $expectedHash = $hashes[0].Groups['sha'].Value.ToLowerInvariant()
     $localZip = Join-Path $script:KxRoot 'distribution-v1\packages\KxCraft.zip'
     if (!(Test-Path -LiteralPath $localZip -PathType Leaf)) { throw 'Falta el KxCraft.zip oficial local requerido para fijar el baseline.' }
@@ -644,7 +647,7 @@ function Get-KxBaselinePackagePin($Snapshot) {
     if ($tag -cnotin $allowedBaselineTags) { throw ("La release latest $tag no corresponde a la versión Packwiz del baseline $($Snapshot.version).") }
     $assetUrl = [string]$assets[0].browser_download_url
     if ($assetUrl -cne ('https://github.com/Francho2002/kxcraft/releases/download/' + $tag + '/KxCraft.zip')) { throw 'El asset latest no usa la URL versionada esperada.' }
-    $pageUrl = $links[0].Groups['url'].Value
+    $pageUrl = if ($links.Count -eq 1) { $links[0].Groups['url'].Value } else { $importSpans[0].Groups['url'].Value }
     if ($pageUrl -cne 'https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip' -and $pageUrl -cne $assetUrl) { throw 'El enlace público del baseline no corresponde al asset inmutable de la release latest.' }
     return [pscustomobject]@{ fileName='KxCraft.zip'; length=$localLength; sha256=$expectedHash; url=$assetUrl; tag=$tag; releaseId=[long]$latest.id; assetId=[long]$assets[0].id; path=$localZip; prerelease=$false }
 }
