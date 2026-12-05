@@ -1,0 +1,7 @@
+name = "Slate Multiplayer"
+filename = "slate-multiplayer-neoforge-1.21.1-1.1.0.jar"
+side = "client"
+[download]
+url = "https://edge.forgecdn.net/files/9187/104/slate-multiplayer-neoforge-1.21.1-1.1.0.jar"
+hash-format = "sha256"
+hash = "06d83dc388582f24482da17c1b64b590a79621e165241f22bbe1bc739027212d"

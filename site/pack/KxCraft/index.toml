@@ -1,6 +1,26 @@
 hash-format = "sha256"
 
 [[files]]
+file = "config/almostunified/duplicates.json"
+hash = "4211c8e1e09f5f465960c8c0ae917f71554aa2f7138a35b34b2546a92059f905"
+
+[[files]]
+file = "config/almostunified/startup.json"
+hash = "b4ce4d99b37a679b372fd2d5c34113f0b79adfe67a5b830e4fb5a20f47951278"
+
+[[files]]
+file = "config/almostunified/tags.json"
+hash = "cee6b2a19590733e8b1783b387b7aa330f9605c0d751291e879e7b8d1ffa54ef"
+
+[[files]]
+file = "config/almostunified/unification/kxcraft_steel.json"
+hash = "ae58912d4f38cefe88747802d7b079c71e7abef17c12bffe467e9898818f39ff"
+
+[[files]]
+file = "config/borninchaosoptimizer-common.toml"
+hash = "8ae9350a13f31f323c225d7fe36fe39acf4fea96fd794203d249019a7b79548c"
+
+[[files]]
 file = "mods/[1.21.1] SecurityCraft v1.10.2.1.jar.pw.toml"
 hash = "68a2be840372ce621b4fb649db378d3c525144911b94476f8f55163b12718eff"
 metafile = true
@@ -48,6 +68,11 @@ metafile = true
 [[files]]
 file = "mods/AirHop-v21.1.0-1.21.1-NeoForge.jar.pw.toml"
 hash = "b55c088be788ed0e29120142c116469691222697bf78030d784e541c28863c61"
+metafile = true
+
+[[files]]
+file = "mods/almostunified-neoforge-1.21.1-1.4.2.jar.pw.toml"
+hash = "8fab52fdd41fc2cdd09897f40dc928200bf381dfb0fdf4f22a90aa21f775cd59"
 metafile = true
 
 [[files]]
@@ -121,13 +146,18 @@ hash = "dffdae0a4553ef383dcb54bf8bf413c175232edce767715077f5a563a68218af"
 metafile = true
 
 [[files]]
-file = "mods/brutalbosses-1.21.1-8.7.jar.pw.toml"
-hash = "840c8083fe659ac0138baf54db40ef06528c494ca8cc555485ce02d0b5d3ec2d"
+file = "mods/born_in_chaos_[Neoforge]_1.21.1_1.7.6.jar.pw.toml"
+hash = "bbdce975acaed8f3420957d2834ad54c7ef22f3e089054fd25e02cbb2f824a26"
 metafile = true
 
 [[files]]
-file = "mods/camera-neoforge-1.21.1-1.0.22.jar.pw.toml"
-hash = "714304d267f575ac2f0d9dc6f13e1471b23bea19be2e54d31abeca94486f8e80"
+file = "mods/borninchaosoptimizer-1.21.1-neoforge-1.4.2.jar.pw.toml"
+hash = "c87ba44d3368762c19e3cd23963f729d9ca95edbafcd1e42119cd222a6623d2d"
+metafile = true
+
+[[files]]
+file = "mods/brutalbosses-1.21.1-8.7.jar.pw.toml"
+hash = "840c8083fe659ac0138baf54db40ef06528c494ca8cc555485ce02d0b5d3ec2d"
 metafile = true
 
 [[files]]
@@ -176,6 +206,11 @@ hash = "f0ed7f34c516b7b9fa4d78fc88795565ef68e97fa20c9e48dba817f9138b6d63"
 metafile = true
 
 [[files]]
+file = "mods/climbable_ropes-2.2.3.jar.pw.toml"
+hash = "01bd9d88477aa204ce51e86640b6c7bc68a72937883e77901400c4a5ede5a32f"
+metafile = true
+
+[[files]]
 file = "mods/cloth-config-15.0.140-neoforge.jar.pw.toml"
 hash = "0c4e5f9a9f00f106878592f0f5e8db1a0a832d492297656a1a06e13211b5749e"
 metafile = true
@@ -198,6 +233,11 @@ metafile = true
 [[files]]
 file = "mods/copyfoxies-2.2.0.jar.pw.toml"
 hash = "2e6ad1564612412fcceda20fcfdc9bfb3fd51f4be544962cbacaa478e86b04c3"
+metafile = true
+
+[[files]]
+file = "mods/cosycritters-0.3.3+1.21.1-neoforge.jar.pw.toml"
+hash = "30dee381b2a63774a5b4e715a8c64f013520691f17b44f6b80cd17df39a98795"
 metafile = true
 
 [[files]]
@@ -496,8 +536,8 @@ hash = "0e4f89480d0ed1ac2b325a169ec118ad42ca8a73d07b697611511204e964fd42"
 metafile = true
 
 [[files]]
-file = "mods/DistantHorizons-3.3.3-1.21.1-fabric-neoforge.jar.pw.toml"
-hash = "813ae20f776e319d3abd4f3189b59b413bfbee6ba08a00eada6f0770f676855b"
+file = "mods/DistantHorizons-3.4.0-1.21.1-fabric-neoforge.jar.pw.toml"
+hash = "4e9b022ce866add337403b09da2f455aff58f21ea72a1f3afc0baf2678b2fd44"
 metafile = true
 
 [[files]]
@@ -566,6 +606,11 @@ hash = "a7209a45d09ac8db71491ad3b8b888fd4a279ebe1eb4f79749fcc3b161a435d8"
 metafile = true
 
 [[files]]
+file = "mods/festiveskies-1.1.0.jar.pw.toml"
+hash = "a7596e969041c9007166f1e520a3305c5a165a67a8318904e3cb4a6ad2a5dfeb"
+metafile = true
+
+[[files]]
 file = "mods/Fieldframe-1.21.1-neoforge-0.2.3.jar.pw.toml"
 hash = "db1c35024dc38ce18e5a694a088fc090fa60a5c4a6bdb7ea0846df813d36a4e1"
 metafile = true
@@ -573,6 +618,11 @@ metafile = true
 [[files]]
 file = "mods/forgematica-0.4.2+mc1.21.1.jar.pw.toml"
 hash = "7b72a80b3e052ec1dda4c7e21011679992566599f0b7273b9f030d15627ccfef"
+metafile = true
+
+[[files]]
+file = "mods/forgified-fabric-api-0.116.15+2.3.6+1.21.1.jar.pw.toml"
+hash = "4d566a0421bcd931c53e8e92d243f3c0c935a95de2b08bca0cdf6ea746b35352"
 metafile = true
 
 [[files]]
@@ -806,11 +856,6 @@ hash = "71f309255db2222f4d83b2e211c78e09a633e37b429effb4fa07ebbd2eb0de06"
 metafile = true
 
 [[files]]
-file = "mods/PortableHole-v21.1.0-1.21.1-NeoForge.jar.pw.toml"
-hash = "6139b381e9db04181220b2af13696675d3522ae02c43e9c6944951935b5d0720"
-metafile = true
-
-[[files]]
 file = "mods/pretty_in_pink-1.0.4-1.21.1.jar.pw.toml"
 hash = "80df9d136c1c1aae0f5788418aaa6150576263c16410534baf0915ed0ac4120b"
 metafile = true
@@ -823,6 +868,11 @@ metafile = true
 [[files]]
 file = "mods/projectexplosive-balance-addon-0.1.0-dev.jar.pw.toml"
 hash = "8f442a68da355d81dd52b76b473fcc83cbdf2051c2f029c34b0d817b26245d54"
+metafile = true
+
+[[files]]
+file = "mods/puddleflood-1.1.5+1.21.1-neoforge.jar.pw.toml"
+hash = "7953c153008308bc9580e610994f7a3195692783b9c3fba2c7eeb3346a5fa429"
 metafile = true
 
 [[files]]
@@ -926,6 +976,21 @@ hash = "77aa34d80a4b55624022773e0c0093aabc8b1e531577777b9de3bcc0b19da1a2"
 metafile = true
 
 [[files]]
+file = "mods/slate-chat-neoforge-1.21.1-1.1.0.jar.pw.toml"
+hash = "0dca8cf86599c31f6e092fc8d4699d0e8227b4f8cde37897c14796db16a137d7"
+metafile = true
+
+[[files]]
+file = "mods/slate-core-neoforge-1.21.1-1.1.0.jar.pw.toml"
+hash = "43870e9a975b036abd2f300b26e9a477df7ddc9b3d7ebb52651a69c8476ca44b"
+metafile = true
+
+[[files]]
+file = "mods/slate-multiplayer-neoforge-1.21.1-1.1.0.jar.pw.toml"
+hash = "fbc65321c2815d377b14cdf2b6a120d754770c8b8fbc01a912429243331fa22c"
+metafile = true
+
+[[files]]
 file = "mods/snassets-1.0.2.jar.pw.toml"
 hash = "87019e0927fdc632b9ed07a9b66b46201e3c2c6c17169d2563b779ccdface2bd"
 metafile = true
@@ -1003,11 +1068,6 @@ metafile = true
 [[files]]
 file = "mods/the_strong_vindicator-1.0.0-neoforge-1.21.1.jar.pw.toml"
 hash = "7dcec0db6ea31430f2aaba04b4e5029fd3f14d8ca40e0bef08b4df38cca639f6"
-metafile = true
-
-[[files]]
-file = "mods/TinySkeletons-v21.1.0-1.21.1-NeoForge.jar.pw.toml"
-hash = "2f64a8f7c3049b360afea30858186d3f397bf2e9e0d0eb246f46f7e1bd357fa2"
 metafile = true
 
 [[files]]
@@ -1099,3 +1159,4 @@ metafile = true
 file = "mods/YungsApi-1.21.1-NeoForge-5.1.9.jar.pw.toml"
 hash = "72ab41a09bf8b5b64787880fef38c9a32232abeafc07bb17f5650659e6d769a0"
 metafile = true
+

@@ -1,0 +1,7 @@
+name = "Slate Core"
+filename = "slate-core-neoforge-1.21.1-1.1.0.jar"
+side = "client"
+[download]
+url = "https://edge.forgecdn.net/files/9186/990/slate-core-neoforge-1.21.1-1.1.0.jar"
+hash-format = "sha256"
+hash = "2b9c3db29a0a92ad7ed5bf5c17e76608cbb6930e7780945527f26729b5a242ff"

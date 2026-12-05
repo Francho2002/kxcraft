@@ -1,4 +1,4 @@
-name: Deploy KxCraft informational site and Packwiz
+name: Deploy KxCraft site and single Packwiz channel
 
 on:
   push:
@@ -27,16 +27,27 @@ jobs:
     steps:
       - name: Check out the public repository
         uses: actions/checkout@v6
-      - name: Validate informational site and immutable Packwiz release
+      - name: Validate the complete Pages source snapshot
         shell: pwsh
         run: |
           ./.github/scripts/Validate-GitHubPagesPackwizSnapshot.ps1 -SiteRoot ./site
+      - name: Stage only the verified public site and KxCraft Packwiz channel
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p pages-artifact
+          rsync -a --exclude='/pack/' site/ pages-artifact/
+          mkdir -p pages-artifact/pack/KxCraft
+          rsync -a site/pack/KxCraft/ pages-artifact/pack/KxCraft/
+          test -f pages-artifact/pack/KxCraft/pack.toml
+          test "$(find pages-artifact/pack -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
+          test "$(find pages-artifact/pack -mindepth 1 -maxdepth 1 -type d -printf '%f\n')" = 'KxCraft'
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Upload only the verified site and Packwiz manifests
+      - name: Upload the filtered Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: site/
+          path: pages-artifact/
 
   deploy:
     needs: build
@@ -51,6 +62,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy verified Pages artifact
+      - name: Deploy the verified Pages artifact
         id: deployment
         uses: actions/deploy-pages@v4

@@ -1,0 +1,7 @@
+name = "Create Aeronautics: Climbable Ropes"
+filename = "climbable_ropes-2.2.3.jar"
+side = "client"
+[download]
+url = "https://edge.forgecdn.net/files/9733/043/climbable_ropes-2.2.3.jar"
+hash-format = "sha256"
+hash = "d227c3206393c86f03599df3c5336bb66846738496c39e95f7c7de1843524c3d"

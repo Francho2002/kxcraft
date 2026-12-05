@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "sequence": 17,
+  "sequence": 18,
   "minimumBootstrapVersion": "1.0.0",
   "updaterVersion": "1.0.4",
   "bundle": {
@@ -24,10 +24,10 @@
   ],
   "channels": {
     "KxCraft": {
-      "packVersion": "1.0.22",
+      "packVersion": "1.0.23",
       "packTomlUrl": "https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml",
-      "packTomlSha256": "839526e61308774c606f315dc92f57eec2c77f66a7a1e4b5c8703df8edf36a30",
-      "modCount": 220
+      "packTomlSha256": "4fcfcdaf42830b6cfd6fa1fb9f051b045db2215c33a82bee2501e99a5cdc98d6",
+      "modCount": 228
     }
   }
 }

@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$ProjectRoot = '',
     [string]$ConfigPath = '',
@@ -20,6 +20,11 @@ $script:KxRoot = $ProjectRoot
 $script:KxConfigPath = $ConfigPath
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$script:KxChannel = 'KxCraft'
+$script:KxPackTomlUrl = 'https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml'
+$script:KxPackDirectoryUrl = 'https://francho2002.github.io/kxcraft/pack/KxCraft/'
+$script:KxUpdaterManifestUrl = 'https://francho2002.github.io/kxcraft/updater/manifest.json'
+$script:KxUpdaterSignatureUrl = 'https://francho2002.github.io/kxcraft/updater/manifest.sig'
 
 function Resolve-KxPath([string]$Path) {
     if ([IO.Path]::IsPathRooted($Path)) { return [IO.Path]::GetFullPath($Path) }
@@ -178,6 +183,7 @@ function Get-KxPublishedSnapshot([string]$PackRoot, [string]$InventoryPath) {
     $pack = [IO.File]::ReadAllText($packPath)
     $indexText = [IO.File]::ReadAllText($indexPath)
     if ($release.state -cne 'PUBLISHED') { throw "El baseline no está publicado: $($release.state)" }
+    if ([string]$release.packTomlUrl -cne $script:KxPackTomlUrl -or (Get-KxTomlString $pack 'name') -cne 'KxCraft') { throw 'El baseline no usa el nombre y la URL permanentes de KxCraft.' }
     if ((Get-KxSha256 $packPath) -cne [string]$release.packTomlSha256) { throw 'El baseline pack.toml no coincide con release.json.' }
     $indexHash = Get-KxTomlString $pack 'hash'
     if ((Get-KxSha256 $indexPath) -cne $indexHash) { throw 'El baseline index.toml no coincide con pack.toml.' }
@@ -202,7 +208,9 @@ function Get-KxPublishedSnapshot([string]$PackRoot, [string]$InventoryPath) {
         $ids = if ($null -ne $known) { @($known.modIds) } else { @() }
         $mods.Add([pscustomobject]@{ filename = $filename; name = $name; version = $version; bytes = if ($null -ne $known) { [long]$known.bytes } else { 0L }; sha256 = $jarHash; modIds = $ids; side = 'client'; url = $url; provider = (Get-KxProvider $url); metafile = $metaPath })
     }
-    return [pscustomobject]@{ version = [string]$release.releaseVersion; packRoot = [IO.Path]::GetFullPath($PackRoot); release = $release; packText = $pack; indexText = $indexText; indexRecords = (Get-KxIndexRecords $indexText); mods = @($mods.ToArray()) }
+    $fullPackRoot = [IO.Path]::GetFullPath($PackRoot)
+    $siteRoot = Split-Path -Parent (Split-Path -Parent $fullPackRoot)
+    return [pscustomobject]@{ version = [string]$release.releaseVersion; packRoot = $fullPackRoot; siteRoot = $siteRoot; release = $release; packText = $pack; indexText = $indexText; indexRecords = (Get-KxIndexRecords $indexText); mods = @($mods.ToArray()) }
 }
 
 function Get-KxFilenameVersion([string]$Filename) {
@@ -526,7 +534,7 @@ function Update-KxRelease($PackRoot, $Baseline, $Records, $Sources, [string]$Ver
     $entryCount = (Get-KxIndexRecords ([IO.File]::ReadAllText($indexPath))).Count
     $release = [ordered]@{
         schemaVersion = 1; state = $State; releaseVersion = $Version
-        packTomlUrl = 'https://francho2002.github.io/kxcraft/pack/managed-3players/pack.toml'
+        packTomlUrl = $script:KxPackTomlUrl
         packTomlSha256 = Get-KxSha256 $packPath; modCount = $Records.Count; indexEntryCount = $entryCount
         downloadableGitHubModCount = $providers.GitHub; downloadableModrinthModCount = $providers.Modrinth
         downloadableCurseForgeModCount = $providers.CurseForge; zipSeededPreservedModCount = 0
@@ -536,35 +544,13 @@ function Update-KxRelease($PackRoot, $Baseline, $Records, $Sources, [string]$Ver
     return [pscustomobject]@{ release = [pscustomobject]$release; sourceMap = $sourceMap }
 }
 
-function Sync-KxPackCompatibilityChannels([string]$SiteRoot) {
-    # Keep player-facing and legacy URLs stable forever. Older Prism profiles pin
-    # private-3players; new direct Packwiz profiles use KxCraft. Both mirror the
-    # currently published managed snapshot so directory naming can never strand a client.
-    $managedRoot = Join-Path $SiteRoot 'pack\managed-3players'
-    foreach ($channel in @('KxCraft', 'private-3players')) {
-        $aliasRoot = Join-Path $SiteRoot ("pack\{0}" -f $channel)
-        if (Test-Path -LiteralPath $aliasRoot) { Remove-Item -LiteralPath $aliasRoot -Recurse -Force }
-        Copy-Item -LiteralPath $managedRoot -Destination $aliasRoot -Recurse
-
-        $packPath = Join-Path $aliasRoot 'pack.toml'
-        $packText = [IO.File]::ReadAllText($packPath)
-        $packText = [regex]::new('(?m)^name\s*=\s*"[^"]*"\s*$').Replace($packText, 'name = "KxCraft"', 1)
-        [IO.File]::WriteAllText($packPath, $packText, (New-Object Text.UTF8Encoding($false)))
-
-        $releasePath = Join-Path $aliasRoot 'release.json'
-        $release = Read-KxJson $releasePath
-        $release.packTomlUrl = "https://francho2002.github.io/kxcraft/pack/$channel/pack.toml"
-        $release.packTomlSha256 = Get-KxSha256 $packPath
-        Write-KxJsonAtomic $releasePath $release
-    }
-}
-
 function Assert-KxSnapshot($Snapshot) {
     $packRoot = [string]$Snapshot.packRoot
     $pack = [IO.File]::ReadAllText((Join-Path $packRoot 'pack.toml'))
     $indexPath = Join-Path $packRoot 'index.toml'
     $release = Read-KxJson (Join-Path $packRoot 'release.json')
     if ((Get-KxTomlString $pack 'version') -cne [string]$release.releaseVersion) { throw 'La versión Packwiz y release.json no coinciden.' }
+    if ((Get-KxTomlString $pack 'name') -cne 'KxCraft' -or [string]$release.packTomlUrl -cne $script:KxPackTomlUrl) { throw 'El snapshot debe usar exclusivamente el nombre KxCraft y la URL permanente.' }
     if ((Get-KxTomlString $pack 'minecraft') -cne '1.21.1' -or (Get-KxTomlString $pack 'neoforge') -cne '21.1.265') { throw 'Minecraft/NeoForge del paquete cambiaron sin autorización.' }
     if ((Get-KxSha256 $indexPath) -cne (Get-KxTomlString $pack 'hash')) { throw 'El hash del índice no coincide con pack.toml.' }
     if ((Get-KxSha256 (Join-Path $packRoot 'pack.toml')) -cne [string]$release.packTomlSha256) { throw 'El hash de pack.toml no coincide con release.json.' }
@@ -591,6 +577,12 @@ function Assert-KxSnapshot($Snapshot) {
 function Write-KxManagerConfigDefaults {
     if (!(Test-Path -LiteralPath $script:KxConfigPath -PathType Leaf)) { throw "No existe config de distribución: $script:KxConfigPath" }
     $script:KxConfig = Read-KxJson $script:KxConfigPath
+    if ([string]$script:KxConfig.github.repositoryPackPrefix -cne 'site/pack/KxCraft' -or
+        [string]$script:KxConfig.urls.pack -cne $script:KxPackTomlUrl -or
+        [string]$script:KxConfig.urls.release -cne ($script:KxPackDirectoryUrl + 'release.json') -or
+        [string]$script:KxConfig.urls.packDirectory -cne $script:KxPackDirectoryUrl) {
+        throw 'La configuración intenta cambiar el canal o la URL oficial permanente de KxCraft.'
+    }
     $script:Paths = @{}
     foreach ($name in @('clientMods', 'exclusions', 'inventory', 'sideMetadata', 'sourceMap', 'seedPackRoot', 'seedSiteRoot', 'statePath', 'candidateRoot', 'binaryAuthorization')) {
         $script:Paths[$name] = Resolve-KxPath ([string]$script:KxConfig.paths.$name)
@@ -619,7 +611,174 @@ function Get-KxBaseline {
     }
     $snapshot = Get-KxPublishedSnapshot $packRoot $inventoryPath
     if (!(Test-KxRemoteBaseline $snapshot)) { throw 'El canal publicado no coincide con el baseline local de última versión. No se preparó nada; primero sincronizar el baseline de forma controlada.' }
+    $snapshot | Add-Member -NotePropertyName package -NotePropertyValue (Get-KxBaselinePackagePin $snapshot) -Force
     return $snapshot
+}
+
+function Get-KxBaselinePackagePin($Snapshot) {
+    $headers = @{ 'Cache-Control'='no-cache, no-store'; Pragma='no-cache'; 'User-Agent'='KxCraft-Updater-Manager/1.0' }
+    $htmlPath = Join-Path ([IO.Path]::GetTempPath()) ('kx-baseline-page-' + [Guid]::NewGuid().ToString('N') + '.html')
+    try {
+        $null = Invoke-KxWebRequestWithRetry 'https://francho2002.github.io/kxcraft/index.html' $htmlPath 45 $headers
+        $html = [IO.File]::ReadAllText($htmlPath)
+    }
+    finally { if (Test-Path -LiteralPath $htmlPath) { Remove-Item -LiteralPath $htmlPath -Force } }
+    $panelPattern = '(?is)<article\b(?=[^>]*\bkx-play-panel--pack\b)[^>]*>.*?</article>'
+    $panels = [regex]::Matches($html,$panelPattern)
+    if ($panels.Count -ne 1) { throw 'La página pública no contiene una única tarjeta de descarga de KxCraft; no se puede preparar un rollback seguro.' }
+    $panel = $panels[0].Value
+    $links = [regex]::Matches($panel,'(?i)href="(?<url>https://github\.com/Francho2002/kxcraft/releases/(?:latest/download|download/kxc-[A-Za-z0-9.-]+)/KxCraft\.zip)"')
+    $hashes = [regex]::Matches($panel,'(?i)SHA-256\s*<code>(?<sha>[0-9a-f]{64})</code>')
+    if ($links.Count -ne 1 -or $hashes.Count -ne 1) { throw 'La tarjeta pública de KxCraft no fija un único ZIP y SHA-256 para el baseline; no se puede preparar un rollback seguro.' }
+    $expectedHash = $hashes[0].Groups['sha'].Value.ToLowerInvariant()
+    $localZip = Join-Path $script:KxRoot 'distribution-v1\packages\KxCraft.zip'
+    if (!(Test-Path -LiteralPath $localZip -PathType Leaf)) { throw 'Falta el KxCraft.zip oficial local requerido para fijar el baseline.' }
+    $localLength = [long](Get-Item -LiteralPath $localZip).Length
+    if ((Get-KxSha256 $localZip) -cne $expectedHash) { throw 'El ZIP oficial local no coincide con el SHA-256 de la página pública; se bloquea el rollback.' }
+    $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
+    $latest = Invoke-KxGhApi 'GET' ("repos/{0}/releases/latest" -f $repo)
+    $assets = @($latest.assets | Where-Object { [string]$_.name -ceq 'KxCraft.zip' })
+    if ([bool]$latest.prerelease -or $assets.Count -ne 1 -or [long]$assets[0].size -ne $localLength) { throw 'La release latest no contiene el único KxCraft.zip estable del tamaño del baseline local.' }
+    $tag = [string]$latest.tag_name
+    $allowedBaselineTags = @("kxc-$($Snapshot.version)", "kxc-$($Snapshot.version)-final")
+    if ($tag -cnotin $allowedBaselineTags) { throw ("La release latest $tag no corresponde a la versión Packwiz del baseline $($Snapshot.version).") }
+    $assetUrl = [string]$assets[0].browser_download_url
+    if ($assetUrl -cne ('https://github.com/Francho2002/kxcraft/releases/download/' + $tag + '/KxCraft.zip')) { throw 'El asset latest no usa la URL versionada esperada.' }
+    $pageUrl = $links[0].Groups['url'].Value
+    if ($pageUrl -cne 'https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip' -and $pageUrl -cne $assetUrl) { throw 'El enlace público del baseline no corresponde al asset inmutable de la release latest.' }
+    return [pscustomobject]@{ fileName='KxCraft.zip'; length=$localLength; sha256=$expectedHash; url=$assetUrl; tag=$tag; releaseId=[long]$latest.id; assetId=[long]$assets[0].id; path=$localZip; prerelease=$false }
+}
+
+function Get-KxVerifiedRemoteUpdaterManifest {
+    $manifestPath = Join-Path ([IO.Path]::GetTempPath()) ('kx-updater-manifest-' + [Guid]::NewGuid().ToString('N') + '.json')
+    $signaturePath = Join-Path ([IO.Path]::GetTempPath()) ('kx-updater-signature-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    $publicKeyPath = Join-Path $script:KxRoot 'tools\distribution\updater\public-key.csp.base64'
+    $headers = @{ 'Cache-Control' = 'no-cache, no-store'; Pragma = 'no-cache'; 'User-Agent' = 'KxCraft-Updater-Manager/1.0' }
+    try {
+        Invoke-WebRequest -Uri ($script:KxUpdaterManifestUrl + '?kx-verify=' + [Guid]::NewGuid().ToString('N')) -OutFile $manifestPath -UseBasicParsing -TimeoutSec 30 -Headers $headers
+        Invoke-WebRequest -Uri ($script:KxUpdaterSignatureUrl + '?kx-verify=' + [Guid]::NewGuid().ToString('N')) -OutFile $signaturePath -UseBasicParsing -TimeoutSec 30 -Headers $headers
+        $manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
+        if ($manifestBytes.Length -lt 2 -or $manifestBytes.Length -gt 65536) { throw 'El manifiesto remoto excede los límites de tamaño esperados.' }
+        if (!(Test-Path -LiteralPath $publicKeyPath -PathType Leaf)) { throw 'Falta la clave pública RSA fijada para validar el manifiesto remoto.' }
+        $manifestText = [Text.UTF8Encoding]::new($false,$true).GetString($manifestBytes)
+        $remote = $manifestText | ConvertFrom-Json -ErrorAction Stop
+        $signatureBytes = [Convert]::FromBase64String(([IO.File]::ReadAllText($signaturePath)).Trim())
+        $keyBytes = [Convert]::FromBase64String(([IO.File]::ReadAllText($publicKeyPath)).Trim())
+        $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider
+        try {
+            $rsa.PersistKeyInCsp = $false
+            $rsa.ImportCspBlob($keyBytes)
+            if (!$rsa.VerifyData($manifestBytes,'SHA256',$signatureBytes)) { throw 'La firma RSA del manifiesto remoto es inválida.' }
+        }
+        finally { $rsa.Dispose() }
+        $sequence = 0
+        if ([int]$remote.schemaVersion -ne 1 -or [string]$remote.state -cne 'PUBLISHED' -or ![int]::TryParse([string]$remote.sequence,[ref]$sequence) -or $sequence -lt 1) { throw 'El manifiesto remoto no es una publicación válida con secuencia positiva.' }
+        $updaterVersion = [string]$remote.updaterVersion
+        if ($updaterVersion -notmatch '^\d+\.\d+\.\d+$' -or [long]$remote.bundle.length -le 0 -or [string]$remote.bundle.sha256 -notmatch '^[0-9a-f]{64}$' -or [string]$remote.bundle.url -notmatch ('^https://raw\.githubusercontent\.com/Francho2002/kxcraft/[0-9a-f]{40}/distribution-v1/updater/releases/' + [regex]::Escape($updaterVersion) + '/KxCraft-Updater\.zip$')) { throw 'El pin inmutable del Updater remoto es inválido.' }
+        $channels = @($remote.channels.PSObject.Properties | Where-Object { $_.MemberType -eq 'NoteProperty' })
+        if ($channels.Count -ne 1) { throw 'El manifiesto remoto no contiene exactamente un canal firmado.' }
+        $channel = $channels[0].Value
+        if ([string]$channel.packVersion -notmatch '^\d+\.\d+\.\d+$' -or [string]$channel.packTomlSha256 -notmatch '^[0-9a-f]{64}$' -or [int]$channel.modCount -lt 1) { throw 'El pin de Packwiz del manifiesto remoto es inválido.' }
+        $packUri = $null
+        if (![Uri]::TryCreate([string]$channel.packTomlUrl,[UriKind]::Absolute,[ref]$packUri) -or $packUri.Scheme -cne 'https' -or $packUri.Host -cne 'francho2002.github.io' -or $packUri.AbsolutePath -notmatch '^/kxcraft/pack/[a-z0-9-]+/pack\.toml$') { throw 'El manifiesto remoto no apunta a un canal de Packwiz de KxCraft válido.' }
+        return [pscustomobject]@{ manifest = $remote; sequence = $sequence; channelName = [string]$channels[0].Name; channel = $channel; sha256 = Get-KxSha256 $manifestPath }
+    }
+    catch { throw "No se pudo verificar el manifiesto firmado actualmente publicado. $($_.Exception.Message)" }
+    finally {
+        foreach ($path in @($manifestPath,$signaturePath)) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue } }
+    }
+}
+
+function Get-KxRemoteTextSnapshot([string]$Uri, [int]$MaximumBytes = 1048576) {
+    $tempPath = Join-Path ([IO.Path]::GetTempPath()) ('kx-remote-text-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    $headers = @{ 'Cache-Control' = 'no-cache, no-store'; Pragma = 'no-cache'; 'User-Agent' = 'KxCraft-Updater-Manager/1.0' }
+    try {
+        Invoke-WebRequest -Uri ($Uri + $(if ($Uri.Contains('?')) { '&' } else { '?' }) + 'kx-verify=' + [Guid]::NewGuid().ToString('N')) -OutFile $tempPath -UseBasicParsing -TimeoutSec 30 -Headers $headers
+        $item = Get-Item -LiteralPath $tempPath
+        if ($item.Length -lt 1 -or $item.Length -gt $MaximumBytes) { throw "La respuesta remota excede el límite de $MaximumBytes bytes." }
+        $bytes = [IO.File]::ReadAllBytes($tempPath)
+        return [pscustomobject]@{ text = [Text.UTF8Encoding]::new($false,$true).GetString($bytes); sha256 = Get-KxSha256 $tempPath; length = [long]$bytes.Length }
+    }
+    finally { if (Test-Path -LiteralPath $tempPath) { Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue } }
+}
+
+function Get-KxChannelMigrationDecision($RemoteManifest, $Baseline) {
+    $manifest = if ($RemoteManifest -is [System.Management.Automation.PSCustomObject] -and $null -ne $RemoteManifest.PSObject.Properties['manifest']) { $RemoteManifest.manifest } else { $RemoteManifest }
+    $channels = @($manifest.channels.PSObject.Properties | Where-Object { $_.MemberType -eq 'NoteProperty' })
+    if ($channels.Count -ne 1) { throw 'La migración exige que el manifiesto RSA vigente contenga exactamente un canal.' }
+    $entry = $channels[0].Value
+    $sameVersionAndCount = [string]$entry.packVersion -ceq [string]$Baseline.version -and [int]$entry.modCount -eq @($Baseline.mods).Count
+    if (!$sameVersionAndCount -or [string]$entry.packTomlSha256 -notmatch '^[0-9a-f]{64}$') { throw 'El manifiesto firmado remoto no coincide en versión o cantidad con el baseline Packwiz actual; no se crea un candidato de migración.' }
+    if ([string]$channels[0].Name -ceq 'KxCraft' -and [string]$entry.packTomlUrl -ceq $script:KxPackTomlUrl) {
+        if ([string]$entry.packTomlSha256 -cne [string]$Baseline.release.packTomlSha256) { throw 'El pin firmado del canal KxCraft no coincide con el baseline local actual.' }
+        return [pscustomobject]@{ required = $false; currentSequence = [int]$manifest.sequence }
+    }
+    $oldUrl = $null
+    if (![Uri]::TryCreate([string]$entry.packTomlUrl,[UriKind]::Absolute,[ref]$oldUrl) -or $oldUrl.Scheme -cne 'https' -or $oldUrl.Host -cne 'francho2002.github.io' -or $oldUrl.AbsolutePath -notmatch '^/kxcraft/pack/[a-z0-9-]+/pack\.toml$') { throw 'El canal firmado previo no es una ruta oficial válida de KxCraft.' }
+    $remotePack = Get-KxRemoteTextSnapshot ([string]$entry.packTomlUrl) 65536
+    if ($remotePack.sha256 -cne [string]$entry.packTomlSha256 -or (Get-KxTomlString $remotePack.text 'version') -cne [string]$Baseline.version -or (Get-KxTomlString $remotePack.text 'minecraft') -cne '1.21.1' -or (Get-KxTomlString $remotePack.text 'neoforge') -cne '21.1.265' -or (Get-KxTomlString $remotePack.text 'pack-format') -cne 'packwiz:1.1.0' -or (Get-KxTomlString $remotePack.text 'file') -cne 'index.toml' -or (Get-KxTomlString $remotePack.text 'hash-format') -cne 'sha256') { throw 'El pack.toml anterior no coincide con el hash RSA, versión, runtime ni formato del baseline actual.' }
+    $remoteIndexHash = Get-KxTomlString $remotePack.text 'hash'
+    $localIndexPath = Join-Path $Baseline.packRoot 'index.toml'
+    if ($remoteIndexHash -cne (Get-KxSha256 $localIndexPath)) { throw 'El índice Packwiz del canal anterior no coincide con los 199 mods del baseline KxCraft.' }
+    $indexUri = [Uri]::new($oldUrl,'index.toml')
+    $remoteIndex = Get-KxRemoteTextSnapshot $indexUri.AbsoluteUri 4194304
+    if ($remoteIndex.sha256 -cne $remoteIndexHash -or $remoteIndex.sha256 -cne (Get-KxSha256 $localIndexPath)) { throw 'El índice remoto del canal anterior no coincide byte por byte con el baseline KxCraft.' }
+    $remoteIndexEntries = Get-KxIndexRecords $remoteIndex.text
+    $remoteMods = @($remoteIndexEntries | Where-Object { $_.metafile -and $_.path -match '^mods/[^/]+\.jar\.pw\.toml$' })
+    if ($remoteMods.Count -ne @($Baseline.mods).Count) { throw 'El índice remoto del canal anterior no contiene el conteo de mods aprobado.' }
+    $releaseUri = [Uri]::new($oldUrl,'release.json')
+    $remoteReleaseSnapshot = Get-KxRemoteTextSnapshot $releaseUri.AbsoluteUri 65536
+    $remoteRelease = $remoteReleaseSnapshot.text | ConvertFrom-Json -ErrorAction Stop
+    if ([string]$remoteRelease.state -cne 'PUBLISHED' -or [string]$remoteRelease.releaseVersion -cne [string]$Baseline.version -or [string]$remoteRelease.packTomlUrl -cne [string]$entry.packTomlUrl -or [string]$remoteRelease.packTomlSha256 -cne [string]$entry.packTomlSha256 -or [int]$remoteRelease.modCount -ne @($Baseline.mods).Count) { throw 'El gate release.json del canal anterior no coincide con el manifiesto firmado ni el baseline actual.' }
+    return [pscustomobject]@{ required = $true; currentSequence = [int]$manifest.sequence }
+}
+
+function Get-KxNextUpdaterSequence([int]$CandidateSequence, [int]$PublishedSequence, [switch]$ForceAdvance) {
+    if ($CandidateSequence -lt 1 -or $PublishedSequence -lt 1) { throw 'La secuencia firmada debe ser positiva.' }
+    if ($ForceAdvance) {
+        if ($PublishedSequence -gt $CandidateSequence) { throw 'La secuencia remota avanzó más allá del candidato; el rollback requiere revisión manual.' }
+        return ([Math]::Max($CandidateSequence,$PublishedSequence) + 1)
+    }
+    if ($CandidateSequence -lt $PublishedSequence -or $CandidateSequence -gt ($PublishedSequence + 1)) { throw "La secuencia candidata $CandidateSequence no continúa la secuencia publicada $PublishedSequence." }
+    if ($CandidateSequence -eq $PublishedSequence) { return ($PublishedSequence + 1) }
+    return $CandidateSequence
+}
+
+function Assert-KxCandidateForSigning([string]$SiteRoot, [string]$ExpectedVersion, [int]$ExpectedModCount) {
+    $packParent = Join-Path $SiteRoot 'pack'
+    if (!(Test-Path -LiteralPath $packParent -PathType Container)) { throw 'El candidato no contiene site/pack.' }
+    $channels = @(Get-ChildItem -LiteralPath $packParent -Directory -Force)
+    if ($channels.Count -ne 1 -or $channels[0].Name -cne 'KxCraft') { throw 'El candidato previo a la firma debe contener exclusivamente site/pack/KxCraft/.' }
+    $packRoot = Join-Path $packParent 'KxCraft'
+    $checked = Assert-KxSnapshot ([pscustomobject]@{ packRoot = $packRoot })
+    if ([string]$checked.release.releaseVersion -cne $ExpectedVersion -or [int]$checked.release.modCount -ne $ExpectedModCount) { throw 'La versión o el conteo de mods del candidato no coincide con el registro de revisión.' }
+    return $checked
+}
+
+function Assert-KxCandidatePackage($Review, [string]$SourceHtmlPath = $null) {
+    $candidateRoot = [IO.Path]::GetFullPath([string]$Review.candidateRoot)
+    $candidatePrefix = [IO.Path]::GetFullPath($script:Paths.candidateRoot).TrimEnd('\') + '\'
+    if (!$candidateRoot.StartsWith($candidatePrefix,[StringComparison]::OrdinalIgnoreCase)) { throw 'El paquete ZIP candidato está fuera del directorio privado permitido.' }
+    $package = $Review.package
+    if ($null -eq $package -or [string]$package.fileName -cne 'KxCraft.zip' -or [string]$package.sha256 -notmatch '^[0-9a-f]{64}$' -or [long]$package.length -le 0) { throw 'El candidato no registra un KxCraft.zip completo y fijado por SHA-256.' }
+    $packageUrlMatch = [regex]::Match([string]$package.url,'^https://github\.com/Francho2002/kxcraft/releases/download/kxc-(\d+\.\d+\.\d+)(?:-final)?/KxCraft\.zip$')
+    if (!$packageUrlMatch.Success -or $packageUrlMatch.Groups[1].Value -cne [string]$Review.version) { throw 'El ZIP candidato no usa su URL versionada e inmutable para la versión revisada.' }
+    $expectedUrl = [string]$package.url
+    $packagePath = [IO.Path]::GetFullPath([string]$package.path)
+    $privateManagerRoot = [IO.Path]::GetFullPath((Join-Path $script:KxRoot 'distribution-v1\private-update-manager')).TrimEnd('\') + '\'
+    if (!$packagePath.StartsWith($privateManagerRoot,[StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetFileName($packagePath) -cne 'KxCraft.zip') { throw 'La ruta del ZIP candidato sale del área privada de preparación.' }
+    if (!(Test-KxDownloadedHash $packagePath ([string]$package.sha256)) -or [long](Get-Item -LiteralPath $packagePath).Length -ne [long]$package.length) { throw 'Los bytes o el tamaño del ZIP candidato no coinciden con candidate.json.' }
+    $packRoot = Join-Path ([string]$Review.siteRoot) 'pack\KxCraft'
+    $gate = Read-KxJson (Join-Path $packRoot 'release.json')
+    if ([string]$gate.releaseVersion -cne [string]$Review.version -or [string]$gate.packageVersion -cne [string]$Review.version -or [string]$gate.packageFileName -cne 'KxCraft.zip' -or [long]$gate.packageLength -ne [long]$package.length -or [string]$gate.packageSha256 -cne [string]$package.sha256 -or [string]$gate.packageUrl -cne $expectedUrl) { throw 'El ZIP candidato no coincide con el release.json que se publicará.' }
+    $sourcePage = if ([string]::IsNullOrWhiteSpace($SourceHtmlPath)) { Join-Path $script:KxRoot 'web\public\index.html' } else { $SourceHtmlPath }
+    $pagePackage = [pscustomobject]@{ url='https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip'; sha256=[string]$package.sha256 }
+    foreach ($pagePath in @((Join-Path ([string]$Review.siteRoot) 'index.html'),$sourcePage)) {
+        if (!(Test-Path -LiteralPath $pagePath -PathType Leaf)) { throw "Falta la página candidata para el paquete: $pagePath" }
+        $page = [IO.File]::ReadAllText($pagePath)
+        Assert-KxPublicPackagePinHtml $page $pagePackage ([string]$Review.version) $pagePath
+    }
+    return $package
 }
 
 function Test-KxRemoteBaseline($Snapshot) {
@@ -660,7 +819,7 @@ function New-KxPackCandidate($Baseline, $Profile, $Prepared, [string]$CandidateR
     $siteRoot = Join-Path $CandidateRoot 'site'
     if (Test-Path -LiteralPath $siteRoot) { throw "El candidato ya existe; no se sobrescribe: $siteRoot" }
     Copy-Item -LiteralPath $script:Paths.seedSiteRoot -Destination $siteRoot -Recurse
-    $packRoot = Join-Path $siteRoot 'pack\managed-3players'
+    $packRoot = Join-Path $siteRoot 'pack\KxCraft'
     if (Test-Path -LiteralPath $packRoot) { Remove-Item -LiteralPath $packRoot -Recurse -Force }
     Copy-Item -LiteralPath $Baseline.packRoot -Destination $packRoot -Recurse
     $modsPath = Join-Path $packRoot 'mods'
@@ -675,7 +834,6 @@ function New-KxPackCandidate($Baseline, $Profile, $Prepared, [string]$CandidateR
     $sourceMapPath = Join-Path $CandidateRoot 'source-map.json'
     $rawCommit = [string]$Baseline.release.rawBinaryCommit
     $release = Update-KxRelease $packRoot $Baseline $Profile.records $Prepared.sources $Version 'CANDIDATE' $sourceMapPath $rawCommit
-    Sync-KxPackCompatibilityChannels $siteRoot
     return [pscustomobject]@{ root = $CandidateRoot; siteRoot = $siteRoot; packRoot = $packRoot; sourceMapPath = $sourceMapPath; version = $Version; changes = $Prepared.changes; profile = $Profile; sources = $Prepared.sources; binaryStage = $Prepared.binaryStage; release = $release.release }
 }
 
@@ -697,10 +855,12 @@ function Invoke-KxPrepareUpdate {
     $baseline = Get-KxBaseline
     $profile = Get-KxProfileSnapshot $script:Paths.clientMods $script:Paths.exclusions
     $changes = Get-KxChangeSet $baseline $profile
+    $remoteUpdater = Get-KxVerifiedRemoteUpdaterManifest
+    $migration = Get-KxChannelMigrationDecision $remoteUpdater $baseline
     Show-KxChanges $changes
     $changeCount = $changes.added.Count + $changes.updated.Count + $changes.removed.Count
-    if ($changeCount -eq 0) { Write-Host 'No hay cambios respecto a la última versión publicada. No se creó un candidato.'; return }
-    $nextVersion = Get-KxNextVersion $baseline.version
+    if ($changeCount -eq 0 -and !$migration.required) { Write-Host 'No hay cambios respecto a la última versión publicada ni una migración de canal pendiente. No se creó un candidato.'; return }
+    $nextVersion = if ($changeCount -eq 0 -and $migration.required) { [string]$baseline.version } else { Get-KxNextVersion $baseline.version }
     $candidateName = $nextVersion + '-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
     $candidateRoot = Join-Path $script:Paths.candidateRoot $candidateName
     [IO.Directory]::CreateDirectory($candidateRoot) | Out-Null
@@ -724,15 +884,13 @@ function Invoke-KxPrepareUpdate {
     if ($uploads.Count -eq 0) {
         $candidate = New-KxPackCandidate $baseline $profile $prepared $candidateRoot $nextVersion
         $siteRoot = $candidate.siteRoot
-        $validator = Join-Path $script:KxRoot '.github\scripts\Validate-GitHubPagesPackwizSnapshot.ps1'
-        if (!(Test-Path -LiteralPath $validator -PathType Leaf)) { throw 'Falta el validador local dinámico de GitHub Pages.' }
-        & $validator -SiteRoot $siteRoot -AllowCandidate
-        $snapshotCheck = Assert-KxSnapshot ([pscustomobject]@{ packRoot = $candidate.packRoot })
+        $snapshotCheck = Assert-KxCandidateForSigning $siteRoot $nextVersion $profile.records.Count
     }
     $review = [pscustomobject]@{
         schemaVersion = 1; status = if ($uploads.Count -gt 0) { 'READY_PENDING_AUTHORIZED_BINARY_COMMIT' } else { 'READY' }
         version = $nextVersion; candidateRoot = $candidateRoot; siteRoot = $siteRoot
         baselineVersion = $baseline.version; baselinePackRoot = $baseline.packRoot
+        channelMigration = [bool]$migration.required; signedSequenceBaseline = [int]$migration.currentSequence
         profilePath = $profile.profilePath; profileRecords = @($profile.records); excluded = @($profile.excluded)
         sources = $prepared.sources; changes = $changes; uploadCount = $uploads.Count
         releaseCommit = $baseline.release.rawBinaryCommit; createdAtUtc = [DateTime]::UtcNow.ToString('o')
@@ -764,15 +922,93 @@ function Invoke-KxGhApi([string]$Method, [string]$Endpoint, $Body = $null) {
     finally { if ($temp -and (Test-Path -LiteralPath $temp)) { Remove-Item -LiteralPath $temp -Force } }
 }
 
+function Get-KxReleasePackageRecord([string]$Tag) {
+    if ($Tag -notmatch '^kxc-\d+\.\d+\.\d+(?:-final)?$') { throw "Etiqueta de release KxCraft inválida: $Tag" }
+    $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
+    $release = Invoke-KxGhApi 'GET' ("repos/{0}/releases/tags/{1}" -f $repo, [Uri]::EscapeDataString($Tag))
+    if ($null -eq $release -or [string]$release.tag_name -cne $Tag -or [bool]$release.draft) { throw "La release KxCraft $Tag no existe públicamente o todavía es un borrador." }
+    $assets = @($release.assets | Where-Object { [string]$_.name -ceq 'KxCraft.zip' })
+    if ($assets.Count -ne 1) { throw "La release $Tag debe contener exactamente un asset KxCraft.zip." }
+    $expectedUrl = 'https://github.com/Francho2002/kxcraft/releases/download/' + $Tag + '/KxCraft.zip'
+    if ([string]$assets[0].browser_download_url -cne $expectedUrl) { throw "La URL pública del KxCraft.zip de $Tag no es la URL inmutable esperada." }
+    return [pscustomobject]@{ release=$release; asset=$assets[0]; url=$expectedUrl; tag=$Tag }
+}
+
+function Confirm-KxReleasePackage($Package, [bool]$ExpectedPrerelease = $false) {
+    if ([string]$Package.fileName -cne 'KxCraft.zip' -or [long]$Package.length -le 0 -or [string]$Package.sha256 -notmatch '^[0-9a-f]{64}$') { throw 'El pin local de KxCraft.zip es inválido.' }
+    $uri = [Uri]([string]$Package.url)
+    if ($uri.Scheme -cne 'https' -or $uri.Host -cne 'github.com' -or $uri.AbsolutePath -notmatch '^/Francho2002/kxcraft/releases/download/(?<tag>kxc-\d+\.\d+\.\d+(?:-final)?)/KxCraft\.zip$') { throw 'El asset ZIP debe usar una URL de release KxCraft versionada e inmutable.' }
+    $tag = $Matches.tag
+    if ($Package.PSObject.Properties['tag'] -and [string]$Package.tag -cne $tag) { throw 'El tag del pin local no coincide con la URL inmutable del paquete.' }
+    if ($Package.PSObject.Properties['path'] -and !(Test-KxDownloadedHash ([string]$Package.path) ([string]$Package.sha256))) { throw 'El KxCraft.zip local no coincide con su pin SHA-256.' }
+    if ($Package.PSObject.Properties['path'] -and [long](Get-Item -LiteralPath ([string]$Package.path)).Length -ne [long]$Package.length) { throw 'El tamaño local del KxCraft.zip no coincide con su pin.' }
+    $releaseRecord = Get-KxReleasePackageRecord $tag
+    if ([bool]$releaseRecord.release.prerelease -ne $ExpectedPrerelease -or [long]$releaseRecord.asset.size -ne [long]$Package.length) { throw "La release $tag no está en el estado esperado o su tamaño no coincide con el ZIP candidato." }
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ('kx-package-verify-' + [Guid]::NewGuid().ToString('N') + '.zip')
+    try {
+        $null = Invoke-KxWebRequestWithRetry ([string]$Package.url) $temp 240 @{ 'Cache-Control'='no-cache, no-store'; Pragma='no-cache'; 'User-Agent'='KxCraft-Updater-Manager/1.0' }
+        $length = [long](Get-Item -LiteralPath $temp).Length
+        $hash = Get-KxSha256 $temp
+        if ($length -ne [long]$Package.length -or $hash -cne [string]$Package.sha256) { throw "El KxCraft.zip remoto no coincide con el pin: bytes=$length SHA-256=$hash." }
+    }
+    finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
+    return [pscustomobject]@{ verified=$true; tag=$tag; url=[string]$Package.url; length=[long]$Package.length; sha256=[string]$Package.sha256; prerelease=[bool]$ExpectedPrerelease }
+}
+
+function Promote-KxReleasePackageToLatest($Package, [string]$ExpectedPreviousTag = '') {
+    $tag = if ($Package.PSObject.Properties['tag']) { [string]$Package.tag } else { '' }
+    if ([string]::IsNullOrWhiteSpace($tag)) {
+        $uri = [Uri]([string]$Package.url)
+        if ($uri.AbsolutePath -notmatch '^/Francho2002/kxcraft/releases/download/(?<tag>kxc-\d+\.\d+\.\d+(?:-final)?)/KxCraft\.zip$') { throw 'No se pudo obtener el tag versionado del ZIP candidato.' }
+        $tag = $Matches.tag
+    }
+    if ([string]$Package.fileName -cne 'KxCraft.zip' -or [long]$Package.length -le 0 -or [string]$Package.sha256 -notmatch '^[0-9a-f]{64}$' -or [string]$Package.url -cne ('https://github.com/Francho2002/kxcraft/releases/download/' + $tag + '/KxCraft.zip')) { throw 'El pin de KxCraft.zip no coincide con una URL versionada válida.' }
+    $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
+    $lastPatchError = $null
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        $record = Get-KxReleasePackageRecord $tag
+        if ([long]$record.asset.size -ne [long]$Package.length -or [string]$record.asset.browser_download_url -cne [string]$Package.url) { throw 'El asset versionado cambió de tamaño o URL durante la promoción.' }
+        $latest = Invoke-KxGhApi 'GET' ("repos/{0}/releases/latest" -f $repo)
+        if ([string]$latest.tag_name -ceq $tag) {
+            if ([bool]$record.release.prerelease) { throw 'GitHub informa la release como latest, pero aún la marca prerelease.' }
+            $latestAssets = @($latest.assets | Where-Object { [string]$_.name -ceq 'KxCraft.zip' })
+            if ($latestAssets.Count -ne 1 -or [long]$latestAssets[0].size -ne [long]$Package.length -or [string]$latestAssets[0].browser_download_url -cne [string]$Package.url) { throw 'El KxCraft.zip de releases/latest no coincide con la release versionada aprobada.' }
+            return [pscustomobject]@{ tag=$tag; latestUrl='https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip'; versionedUrl=[string]$Package.url; length=[long]$Package.length; sha256=[string]$Package.sha256; reconciled=($null -ne $lastPatchError) }
+        }
+        if (![string]::IsNullOrWhiteSpace($ExpectedPreviousTag) -and [string]$latest.tag_name -cne $ExpectedPreviousTag) { throw "La release latest cambió a $($latest.tag_name), que no es ni el candidato $tag ni el baseline esperado $ExpectedPreviousTag." }
+        try {
+            $null = Invoke-KxGhApi 'PATCH' ("repos/{0}/releases/{1}" -f $repo, [long]$record.release.id) ([pscustomobject]@{ prerelease=$false; make_latest='true' })
+        } catch { $lastPatchError = $_ }
+        # Always reconcile after PATCH, including timeouts that may have happened
+        # after GitHub applied the request. Retry only if latest still points to
+        # the expected baseline; never blindly overwrite a newer release.
+        $afterRecord = Get-KxReleasePackageRecord $tag
+        $afterLatest = Invoke-KxGhApi 'GET' ("repos/{0}/releases/latest" -f $repo)
+        if ([string]$afterLatest.tag_name -ceq $tag) {
+            if ([bool]$afterRecord.release.prerelease) { throw 'GitHub apunta a la release candidata, pero aún la marca prerelease.' }
+            $afterAssets = @($afterLatest.assets | Where-Object { [string]$_.name -ceq 'KxCraft.zip' })
+            if ($afterAssets.Count -ne 1 -or [long]$afterAssets[0].size -ne [long]$Package.length -or [string]$afterAssets[0].browser_download_url -cne [string]$Package.url) { throw 'El KxCraft.zip de releases/latest no coincide tras la promoción.' }
+            return [pscustomobject]@{ tag=$tag; latestUrl='https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip'; versionedUrl=[string]$Package.url; length=[long]$Package.length; sha256=[string]$Package.sha256; reconciled=($null -ne $lastPatchError) }
+        }
+        if (![string]::IsNullOrWhiteSpace($ExpectedPreviousTag) -and [string]$afterLatest.tag_name -cne $ExpectedPreviousTag) { throw "La promoción dejó latest en $($afterLatest.tag_name), que no es el candidato ni el baseline esperado." }
+        if ($attempt -eq 2) {
+            $detail = if ($null -ne $lastPatchError) { $lastPatchError.Exception.Message } else { 'latest sigue apuntando al baseline después de dos comprobaciones' }
+            throw "No se pudo confirmar la promoción de $tag tras reconciliar el estado remoto: $detail"
+        }
+    }
+    throw "GitHub no promovió $tag como release latest."
+}
+
 function Get-KxRemoteHead {
     $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
     $response = Invoke-KxGhApi 'GET' ("repos/{0}/git/ref/heads/{1}" -f $repo, $script:KxConfig.github.branch)
     return [string]$response.object.sha
 }
 
-function New-KxRemoteCommit([string]$Message, $FileMap) {
+function New-KxRemoteCommit([string]$Message, $FileMap, [string]$ExpectedHead = '') {
     $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
     $head = Get-KxRemoteHead
+    if (![string]::IsNullOrWhiteSpace($ExpectedHead) -and $head -cne $ExpectedHead) { throw 'La rama remota cambió mientras se preparaba el commit de páginas; no se sobrescribió contenido nuevo.' }
     $commitInfo = Invoke-KxGhApi 'GET' ("repos/{0}/git/commits/{1}" -f $repo, $head)
     $treeItems = New-Object System.Collections.Generic.List[object]
     foreach ($entry in $FileMap) {
@@ -803,39 +1039,29 @@ function Get-KxRemoteTree([string]$Head) {
 function Get-KxPackFileMap([string]$PackRoot, [switch]$IncludeDeletes) {
     $prefix = [string]$script:KxConfig.github.repositoryPackPrefix
     $desired = New-Object System.Collections.Generic.List[object]
-    $siteRoot = Split-Path -Parent (Split-Path -Parent $PackRoot)
-    $sourceRoots = New-Object System.Collections.Generic.List[object]
-    $sourceRoots.Add([pscustomobject]@{ path=$PackRoot; prefix=$prefix })
-    foreach ($channel in @('KxCraft', 'private-3players')) {
-        $sourceRoots.Add([pscustomobject]@{ path=(Join-Path $siteRoot ("pack\{0}" -f $channel)); prefix=("site/pack/{0}" -f $channel) })
-    }
-    foreach ($source in $sourceRoots) {
-        if (!(Test-Path -LiteralPath $source.path -PathType Container)) { throw "Falta el alias permanente de Packwiz: $($source.path)" }
-        foreach ($file in (Get-ChildItem -LiteralPath $source.path -Recurse -File -Force)) {
-            $baseFull = [IO.Path]::GetFullPath($source.path).TrimEnd('\') + '\'
-            $full = [IO.Path]::GetFullPath($file.FullName)
-            if (!$full.StartsWith($baseFull, [StringComparison]::OrdinalIgnoreCase)) { throw "Archivo fuera del pack root: $($file.FullName)" }
-            $relative = $full.Substring($baseFull.Length).Replace('\', '/')
-            if ($relative -match '(^|/)\.\.?(/|$)' -or $relative -match '(?i)(^|/)(.env|.*.key|.*.p12|.*.pem)$' -or $relative -match '(?i)\.(jar|zip|mca|nbt)$') { throw "Archivo no permitido en Packwiz candidato: $relative" }
-            $desired.Add([pscustomobject]@{ localPath = $file.FullName; repositoryPath = ($source.prefix + '/' + $relative); binary = $false })
-        }
+    foreach ($file in (Get-ChildItem -LiteralPath $PackRoot -Recurse -File -Force)) {
+        $baseFull = [IO.Path]::GetFullPath($PackRoot).TrimEnd('\') + '\'
+        $full = [IO.Path]::GetFullPath($file.FullName)
+        if (!$full.StartsWith($baseFull, [StringComparison]::OrdinalIgnoreCase)) { throw "Archivo fuera del pack root: $($file.FullName)" }
+        $relative = $full.Substring($baseFull.Length).Replace('\', '/')
+        if ($relative -match '(^|/)\.\.?(/|$)' -or $relative -match '(?i)(^|/)(.env|.*.key|.*.p12|.*.pem)$' -or $relative -match '(?i)\.(jar|zip|mca|nbt)$') { throw "Archivo no permitido en Packwiz candidato: $relative" }
+        $desired.Add([pscustomobject]@{ localPath = $file.FullName; repositoryPath = ($prefix + '/' + $relative); binary = $false })
     }
     if (!$IncludeDeletes) { return @($desired.ToArray()) }
     $head = Get-KxRemoteHead
     $tree = Get-KxRemoteTree $head
     $desiredSet = @{}; foreach ($item in $desired) { $desiredSet[$item.repositoryPath] = $true }
-    $prefixes = @($prefix, 'site/pack/KxCraft', 'site/pack/private-3players')
     $deletes = New-Object System.Collections.Generic.List[object]
     foreach ($item in $tree.tree) {
-        $underPackPrefix = $false
-        foreach ($candidatePrefix in $prefixes) { if ($item.path.StartsWith($candidatePrefix + '/', [StringComparison]::OrdinalIgnoreCase)) { $underPackPrefix = $true; break } }
-        if ($item.type -ceq 'blob' -and $underPackPrefix -and !$desiredSet.ContainsKey([string]$item.path)) {
+        if ($item.type -ceq 'blob' -and $item.path.StartsWith($prefix + '/', [StringComparison]::OrdinalIgnoreCase) -and !$desiredSet.ContainsKey([string]$item.path)) {
             $deletes.Add([pscustomobject]@{ path = [string]$item.path; mode = '100644'; type = 'blob'; sha = $null })
         }
     }
     return [pscustomobject]@{ files = @($desired.ToArray()); deletes = @($deletes.ToArray()) }
 }
+
 function Publish-KxPackSnapshot([string]$PackRoot, [string]$Message, [object[]]$AdditionalFileMap = @()) {
+    if ([IO.Path]::GetFileName([IO.Path]::GetFullPath($PackRoot)) -cne 'KxCraft' -or [IO.Path]::GetFileName([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($PackRoot))) -cne 'pack') { throw 'El publicador solo admite el canal permanente site/pack/KxCraft/.' }
     $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
     $head = Get-KxRemoteHead
     $commitInfo = Invoke-KxGhApi 'GET' ("repos/{0}/git/commits/{1}" -f $repo, $head)
@@ -844,19 +1070,32 @@ function Publish-KxPackSnapshot([string]$PackRoot, [string]$Message, [object[]]$
     $fileMap = Get-KxPackFileMap $PackRoot
     $desired = @{}; foreach ($file in $fileMap) { $desired[$file.repositoryPath] = $true }
     $treeItems = New-Object System.Collections.Generic.List[object]
-    $blobCache = @{}
     foreach ($item in $fileMap) {
-        $contentHash = Get-KxSha256 $item.localPath
-        if (!$blobCache.ContainsKey($contentHash)) {
-            $bytes = [IO.File]::ReadAllBytes($item.localPath)
-            $blob = Invoke-KxGhApi 'POST' ("repos/{0}/git/blobs" -f $repo) ([pscustomobject]@{ content = [Convert]::ToBase64String($bytes); encoding = 'base64' })
-            $blobCache[$contentHash] = [string]$blob.sha
-        }
-        $treeItems.Add([pscustomobject]@{ path = $item.repositoryPath; mode = '100644'; type = 'blob'; sha = [string]$blobCache[$contentHash] })
+        $bytes = [IO.File]::ReadAllBytes($item.localPath)
+        $blob = Invoke-KxGhApi 'POST' ("repos/{0}/git/blobs" -f $repo) ([pscustomobject]@{ content = [Convert]::ToBase64String($bytes); encoding = 'base64' })
+        $treeItems.Add([pscustomobject]@{ path = $item.repositoryPath; mode = '100644'; type = 'blob'; sha = [string]$blob.sha })
     }
+    $allowedAdditionalPaths = @(
+        'site/index.html','site/updater/manifest.json','site/updater/manifest.sig',
+        '.github/scripts/Validate-GitHubPagesPackwizSnapshot.ps1','.github/workflows/deploy-pages.yml',
+        '.github/scripts/kxcraft-updater-public-key.spki.base64',
+        'tools/distribution/KxCraft-Bootstrap.ps1',
+        'tools/distribution/updater/KxCraft-Updater.ps1',
+        'tools/distribution/updater/Build-KxCraftUpdaterSource.ps1',
+        'tools/distribution/updater/Sign-KxCraftUpdaterPublishedManifest.ps1',
+        'tools/distribution/updater/public-key.csp.base64',
+        'tools/distribution/Build-KxCraftSelfUpdatingPackages.ps1',
+        'tools/distribution/Publicar-KxCraft.ps1',
+        'tools/packwiz/KxCraft-PreLaunch.ps1',
+        'tools/packwiz/KxCraft-ManagedFiles.ps1',
+        'tools/packwiz/Prism-PreLaunchCommand.template.txt',
+        'web/public/index.html'
+    )
+    $additionalPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($item in $AdditionalFileMap) {
         $relative = [string]$item.repositoryPath
-        if (!$relative.StartsWith('site/', [StringComparison]::Ordinal) -or $relative -match '(^|/)\.\.?(/|$)' -or $relative -match '(?i)(^|/)(\.env|.*\.key|.*\.p12|.*\.pem)$') { throw "Invalid additional public release path: $relative" }
+        if ($relative -cnotin $allowedAdditionalPaths -or $relative -match '(^|/)\.\.?(/|$)' -or $relative -match '(?i)(^|/)(\.env|.*\.key|.*\.p12|.*\.pem)$') { throw "Invalid additional KxCraft release path: $relative" }
+        if (!$additionalPaths.Add($relative) -or $desired.ContainsKey($relative)) { throw "Duplicate KxCraft release path: $relative" }
         $localPath = [string]$item.localPath
         if (!(Test-Path -LiteralPath $localPath -PathType Leaf)) { throw "Additional public release file is missing: $localPath" }
         $bytes = [IO.File]::ReadAllBytes($localPath)
@@ -864,11 +1103,9 @@ function Publish-KxPackSnapshot([string]$PackRoot, [string]$Message, [object[]]$
         $blob = Invoke-KxGhApi 'POST' ("repos/{0}/git/blobs" -f $repo) ([pscustomobject]@{ content = [Convert]::ToBase64String($bytes); encoding = 'base64' })
         $treeItems.Add([pscustomobject]@{ path = $relative; mode = '100644'; type = 'blob'; sha = [string]$blob.sha })
     }
-    $prefixes = @([string]$script:KxConfig.github.repositoryPackPrefix, 'site/pack/KxCraft', 'site/pack/private-3players')
+    $prefix = [string]$script:KxConfig.github.repositoryPackPrefix
     foreach ($item in $tree.tree) {
-        $underPackPrefix = $false
-        foreach ($candidatePrefix in $prefixes) { if ($item.path.StartsWith($candidatePrefix + '/', [StringComparison]::OrdinalIgnoreCase)) { $underPackPrefix = $true; break } }
-        if ($item.type -ceq 'blob' -and $underPackPrefix -and !$desired.ContainsKey([string]$item.path)) {
+        if ($item.type -ceq 'blob' -and $item.path.StartsWith('site/pack/', [StringComparison]::OrdinalIgnoreCase) -and !$desired.ContainsKey([string]$item.path)) {
             $treeItems.Add([pscustomobject]@{ path = [string]$item.path; mode = '100644'; type = 'blob'; sha = $null })
         }
     }
@@ -883,25 +1120,70 @@ function Get-KxRemoteRepoFile([string]$RepositoryPath, [string]$Ref) {
     $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
     $encoded = [Uri]::EscapeDataString($RepositoryPath).Replace('%2F', '/')
     try { return Invoke-KxGhApi 'GET' ("repos/{0}/contents/{1}?ref={2}" -f $repo, $encoded, $Ref) }
-    catch { return $null }
-}
-
-function Ensure-KxDynamicValidatorPublished {
-    $head = Get-KxRemoteHead
-    $path = [string]$script:KxConfig.github.validatorPath
-    $local = Join-Path $script:KxRoot $path.Replace('/', '\')
-    if (!(Test-Path -LiteralPath $local -PathType Leaf)) { throw 'No existe el validador dinámico en el checkout.' }
-    $remote = Get-KxRemoteRepoFile $path $head
-    $localHash = Get-KxSha256 $local
-    if ($null -ne $remote -and $remote.encoding -ceq 'base64') {
-        $remoteBytes = [Convert]::FromBase64String(($remote.content -replace '\s', ''))
-        $remoteHash = ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($remoteBytes))).Replace('-', '').ToLowerInvariant()
-        if ($remoteHash -ceq $localHash) { return $null }
+    catch {
+        $message = [string]$_.Exception.Message
+        if ($message -match '(?i)(?:HTTP\s+404|404\s+Not Found|Not Found\s*\(HTTP 404\))') { return $null }
+        throw
     }
-    $commit = New-KxRemoteCommit ('Make Packwiz Pages validation release-version agnostic') @([pscustomobject]@{ localPath = $local; repositoryPath = $path; binary = $false })
-    return $commit
 }
 
+function Get-KxPagesReleaseControlFiles {
+    $validatorPath = [string]$script:KxConfig.github.validatorPath
+    $workflowPath = [string]$script:KxConfig.github.pagesWorkflowPath
+    if ($validatorPath -cne '.github/scripts/Validate-GitHubPagesPackwizSnapshot.ps1' -or $workflowPath -cne '.github/workflows/deploy-pages.yml') { throw 'Pages validator/workflow paths are not the approved KxCraft release controls.' }
+    $validator = Join-Path $script:KxRoot $validatorPath.Replace('/', '\')
+    $workflow = Join-Path $script:KxRoot $workflowPath.Replace('/', '\')
+    foreach ($file in @($validator,$workflow)) { if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing Pages release control: $file" } }
+    $validatorText = [IO.File]::ReadAllText($validator)
+    if ($validatorText -notmatch 'channels\s*=\s*@\(''KxCraft''\)' -or !$validatorText.Contains('Only site/pack/KxCraft/ may exist')) { throw 'The Pages validator does not enforce the unique KxCraft channel.' }
+    $workflowText = [IO.File]::ReadAllText($workflow)
+    $requiredWorkflowText = @(
+        'rsync -a --exclude=''/pack/'' site/ pages-artifact/',
+        'rsync -a site/pack/KxCraft/ pages-artifact/pack/KxCraft/',
+        'Validate-GitHubPagesPackwizSnapshot',
+        'actions/upload-pages-artifact@v4',
+        'actions/deploy-pages@v4'
+    )
+    foreach ($required in $requiredWorkflowText) { if (!$workflowText.Contains($required)) { throw "Pages workflow is missing its single-channel staging guard: $required" } }
+    if ($workflowText -match '(?m)^\s*path:\s*site/\s*$' -or $workflowText -notmatch '(?m)^\s*path:\s*pages-artifact/\s*$') { throw 'Pages workflow must upload only the filtered pages-artifact/ directory.' }
+    $routeSources = @(
+        '.github/scripts/kxcraft-updater-public-key.spki.base64',
+        'tools/distribution/KxCraft-Bootstrap.ps1',
+        'tools/distribution/updater/KxCraft-Updater.ps1',
+        'tools/distribution/updater/Build-KxCraftUpdaterSource.ps1',
+        'tools/distribution/updater/Sign-KxCraftUpdaterPublishedManifest.ps1',
+        'tools/distribution/Build-KxCraftSelfUpdatingPackages.ps1',
+        'tools/distribution/Publicar-KxCraft.ps1',
+        'tools/packwiz/KxCraft-PreLaunch.ps1',
+        'tools/packwiz/KxCraft-ManagedFiles.ps1',
+        'tools/packwiz/Prism-PreLaunchCommand.template.txt',
+        'tools/distribution/updater/public-key.csp.base64',
+        'web/public/index.html'
+    )
+    $permanentUrl = 'https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml'
+    $retiredTokens = @(('private-' + '3players'), ('managed-' + '3players'))
+    $files = [Collections.Generic.List[object]]::new()
+    $files.Add([pscustomobject]@{ localPath=$validator; repositoryPath=$validatorPath; binary=$false })
+    $files.Add([pscustomobject]@{ localPath=$workflow; repositoryPath=$workflowPath; binary=$false })
+    foreach ($relative in $routeSources) {
+        $localPath = Join-Path $script:KxRoot $relative.Replace('/', '\')
+        if (!(Test-Path -LiteralPath $localPath -PathType Leaf)) { throw "Missing active KxCraft route source: $relative" }
+        $content = [IO.File]::ReadAllText($localPath)
+        foreach ($retired in $retiredTokens) { if ($content.Contains($retired)) { throw "Retired Packwiz channel remains in active source: $relative" } }
+        if ($relative -in @(
+            'tools/distribution/KxCraft-Bootstrap.ps1',
+            'tools/distribution/updater/KxCraft-Updater.ps1',
+            'tools/distribution/updater/Build-KxCraftUpdaterSource.ps1',
+            'tools/distribution/updater/Sign-KxCraftUpdaterPublishedManifest.ps1',
+            'tools/distribution/Build-KxCraftSelfUpdatingPackages.ps1',
+            'tools/distribution/Publicar-KxCraft.ps1',
+            'tools/packwiz/KxCraft-PreLaunch.ps1',
+            'tools/packwiz/Prism-PreLaunchCommand.template.txt'
+        ) -and !$content.Contains($permanentUrl)) { throw "Permanent Packwiz URL is missing from active source: $relative" }
+        $files.Add([pscustomobject]@{ localPath=$localPath; repositoryPath=$relative; binary=$false })
+    }
+    return @($files.ToArray())
+}
 function Wait-KxPagesDeployment([string]$Commit, [int]$TimeoutSeconds) {
     $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
@@ -917,6 +1199,44 @@ function Wait-KxPagesDeployment([string]$Commit, [int]$TimeoutSeconds) {
     throw "Timeout esperando el workflow Pages para $Commit. El último manifiesto publicado no debe considerarse verificado."
 }
 
+function Assert-KxRemote404([string]$Uri) {
+    $request = [Net.HttpWebRequest]::Create([Uri]$Uri)
+    $request.Method = 'GET'
+    $request.Timeout = 45000
+    $request.ReadWriteTimeout = 45000
+    $request.UserAgent = 'KxCraft-Updater-Manager/1.0'
+    $request.Headers['Cache-Control'] = 'no-cache'
+    try {
+        $response = $request.GetResponse()
+        $status = [int]$response.StatusCode
+        $response.Dispose()
+        if ($status -eq 404) { return }
+        throw "Se esperaba HTTP 404 para la ruta retirada, pero $Uri devolvió HTTP $status."
+    }
+    catch [Net.WebException] {
+        $response = $_.Exception.Response
+        if ($null -eq $response) { throw }
+        $status = [int]$response.StatusCode
+        $response.Dispose()
+        if ($status -eq 404) { return }
+        throw "La ruta retirada $Uri devolvió HTTP $status en vez de 404."
+    }
+}
+
+function Verify-KxLatestReleasePackage([string]$ExpectedSha256, [long]$ExpectedLength) {
+    if ($ExpectedSha256 -notmatch '^[0-9a-f]{64}$' -or $ExpectedLength -le 0) { throw 'El pin del KxCraft.zip esperado para releases/latest es inválido.' }
+    $uri = 'https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip'
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ('kx-latest-package-' + [Guid]::NewGuid().ToString('N') + '.zip')
+    try {
+        $null = Invoke-KxWebRequestWithRetry $uri $temp 180 @{ 'Cache-Control'='no-cache'; 'User-Agent'='KxCraft-Updater-Manager/1.0' }
+        $length = [long](Get-Item -LiteralPath $temp).Length
+        $hash = Get-KxSha256 $temp
+        if ($length -ne $ExpectedLength -or $hash -cne $ExpectedSha256) { throw "releases/latest/download/KxCraft.zip no coincide: bytes=$length SHA-256=$hash." }
+        return [pscustomobject]@{ url=$uri; length=$length; sha256=$hash }
+    }
+    finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
+}
+
 function Verify-KxRemoteSnapshot($Candidate, [string]$Commit, [bool]$VerifyAllJars) {
     $base = [string]$script:KxConfig.urls.packDirectory
     $headers = @{ 'Cache-Control' = 'no-cache'; 'User-Agent' = 'KxCraft-Updater-Manager/1.0' }
@@ -927,6 +1247,11 @@ function Verify-KxRemoteSnapshot($Candidate, [string]$Commit, [bool]$VerifyAllJa
     }
     finally { if (Test-Path -LiteralPath $releaseTemp) { Remove-Item -LiteralPath $releaseTemp -Force } }
     if ($releaseRemote.state -cne 'PUBLISHED' -or $releaseRemote.releaseVersion -cne $Candidate.version) { throw 'release.json remoto no refleja la versión publicada.' }
+    $packageVersion = if ($releaseRemote.PSObject.Properties['packageVersion'] -and ![string]::IsNullOrWhiteSpace([string]$releaseRemote.packageVersion)) { [string]$releaseRemote.packageVersion } else { [string]$Candidate.version }
+    $expectedPackagePattern = '^https://github\.com/Francho2002/kxcraft/releases/download/kxc-' + [regex]::Escape($packageVersion) + '(?:-final)?/KxCraft\.zip$'
+    $expectedPackageUrl = [string]$releaseRemote.packageUrl
+    $candidatePackageUrl = if ($null -ne $Candidate.PSObject.Properties['package']) { [string]$Candidate.package.url } else { $expectedPackageUrl }
+    if ([string]$releaseRemote.packageFileName -cne 'KxCraft.zip' -or [long]$releaseRemote.packageLength -le 0 -or [string]$releaseRemote.packageSha256 -notmatch '^[0-9a-f]{64}$' -or $expectedPackageUrl -notmatch $expectedPackagePattern -or $expectedPackageUrl -cne $candidatePackageUrl) { throw 'release.json remoto no fija el KxCraft.zip exacto de esta versión.' }
     foreach ($relative in @('pack.toml', 'index.toml', 'release.json')) {
         $remotePath = Join-Path $Candidate.packRoot $relative
         $uri = $base + $relative
@@ -947,32 +1272,6 @@ function Verify-KxRemoteSnapshot($Candidate, [string]$Commit, [bool]$VerifyAllJa
         }
         finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
     }
-    $siteRoot = Split-Path -Parent (Split-Path -Parent $Candidate.packRoot)
-    foreach ($channel in @('KxCraft', 'private-3players')) {
-        $aliasRoot = Join-Path $siteRoot ("pack\{0}" -f $channel)
-        $aliasBase = "https://francho2002.github.io/kxcraft/pack/$channel/"
-        $aliasGate = Read-KxJson (Join-Path $aliasRoot 'release.json')
-        if ($aliasGate.state -cne 'PUBLISHED' -or $aliasGate.releaseVersion -cne $Candidate.version -or $aliasGate.packTomlUrl -cne ($aliasBase + 'pack.toml')) { throw "El alias permanente $channel no publica la versión correcta." }
-        foreach ($relative in @('pack.toml', 'index.toml', 'release.json')) {
-            $localPath = Join-Path $aliasRoot $relative
-            $temp = Join-Path ([IO.Path]::GetTempPath()) ('kx-alias-' + [Guid]::NewGuid().ToString('N'))
-            try {
-                $null = Invoke-KxWebRequestWithRetry ($aliasBase + $relative) $temp 45 $headers
-                if ((Get-KxSha256 $temp) -cne (Get-KxSha256 $localPath)) { throw "Hash remoto distinto para el alias $channel/$relative." }
-            }
-            finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
-        }
-        foreach ($entry in $entries) {
-            $relative = [string]$entry.path
-            $localPath = Join-Path $aliasRoot ($relative.Replace('/', [IO.Path]::DirectorySeparatorChar))
-            $temp = Join-Path ([IO.Path]::GetTempPath()) ('kx-alias-meta-' + [Guid]::NewGuid().ToString('N'))
-            try {
-                $null = Invoke-KxWebRequestWithRetry ($aliasBase + $relative) $temp 45 $headers
-                if ((Get-KxSha256 $temp) -cne $entry.hash -or (Get-KxSha256 $localPath) -cne $entry.hash) { throw "Hash remoto/local distinto para el alias $channel/$relative." }
-            }
-            finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
-        }
-    }
     $changedNames = @{}
     foreach ($row in $Candidate.changes.added) { $changedNames[[string]$row.filename] = $true }
     foreach ($row in $Candidate.changes.updated) { $changedNames[[string]$row.current.filename] = $true }
@@ -982,7 +1281,299 @@ function Verify-KxRemoteSnapshot($Candidate, [string]$Commit, [bool]$VerifyAllJa
             $null = Confirm-KxRemoteSource ([string]$source.url) ([string]$record.sha256) (Join-Path ([IO.Path]::GetTempPath()) 'KxCraft-RemoteVerify')
         }
     }
-    return [pscustomobject]@{ release = $releaseRemote; indexEntries = $entries.Count; changedJarsVerified = $Candidate.changes.added.Count + $Candidate.changes.updated.Count }
+    $siteRoot = Split-Path -Parent (Split-Path -Parent ([IO.Path]::GetFullPath($Candidate.packRoot)))
+    $manifestPath = Join-Path $siteRoot 'updater\manifest.json'
+    $remoteUpdater = Get-KxVerifiedRemoteUpdaterManifest
+    $localManifest = Read-KxJson $manifestPath
+    if ($remoteUpdater.sha256 -cne (Get-KxSha256 $manifestPath) -or [int]$remoteUpdater.sequence -ne [int]$localManifest.sequence -or [string]$remoteUpdater.channelName -cne 'KxCraft' -or [string]$remoteUpdater.channel.packVersion -cne [string]$Candidate.version -or [string]$remoteUpdater.channel.packTomlSha256 -cne [string]$releaseRemote.packTomlSha256 -or [int]$remoteUpdater.channel.modCount -ne [int]$releaseRemote.modCount) { throw 'El manifiesto RSA público no coincide con la versión, hash y conteo del Packwiz recién publicado.' }
+    $retiredRoutes = @(('managed-' + '3players'), ('private-' + '3players'))
+    foreach ($retired in $retiredRoutes) { Assert-KxRemote404 ('https://francho2002.github.io/kxcraft/pack/' + $retired + '/pack.toml') }
+    $htmlTemp = Join-Path ([IO.Path]::GetTempPath()) ('kx-index-' + [Guid]::NewGuid().ToString('N') + '.html')
+    try {
+        $null = Invoke-KxWebRequestWithRetry 'https://francho2002.github.io/kxcraft/index.html' $htmlTemp 45 $headers
+        $html = [IO.File]::ReadAllText($htmlTemp)
+        if (!$html.Contains(('href="' + $expectedPackageUrl + '"')) -or $html -notmatch ('(?i)SHA-256\s*<code>' + [regex]::Escape([string]$releaseRemote.packageSha256) + '</code>')) { throw 'El HTML público no enlaza el KxCraft.zip publicado o muestra otro SHA-256.' }
+    }
+    finally { if (Test-Path -LiteralPath $htmlTemp) { Remove-Item -LiteralPath $htmlTemp -Force } }
+    $packageTemp = Join-Path ([IO.Path]::GetTempPath()) ('kx-release-package-' + [Guid]::NewGuid().ToString('N') + '.zip')
+    try {
+        $null = Invoke-KxWebRequestWithRetry ([string]$releaseRemote.packageUrl) $packageTemp 180 $headers
+        $packageLength = [long](Get-Item -LiteralPath $packageTemp).Length
+        $packageHash = Get-KxSha256 $packageTemp
+        if ($packageLength -ne [long]$releaseRemote.packageLength -or $packageHash -cne [string]$releaseRemote.packageSha256) { throw "El asset versionado KxCraft.zip remoto no coincide: bytes=$packageLength SHA-256=$packageHash." }
+    }
+    finally { if (Test-Path -LiteralPath $packageTemp) { Remove-Item -LiteralPath $packageTemp -Force } }
+    return [pscustomobject]@{ release = $releaseRemote; indexEntries = $entries.Count; changedJarsVerified = $Candidate.changes.added.Count + $Candidate.changes.updated.Count; updaterManifestVerified=$true; retiredChannels404=$true; packageLength=$packageLength; packageSha256=$packageHash }
+}
+
+function Set-KxPublicPackageMetadata([string]$HtmlPath, $Package, [string]$Version) {
+    if (!(Test-Path -LiteralPath $HtmlPath -PathType Leaf)) { throw "No existe la página para fijar el paquete: $HtmlPath" }
+    $html = [IO.File]::ReadAllText($HtmlPath)
+    $panelPattern = '(?is)<article\b(?=[^>]*\bkx-play-panel--pack\b)[^>]*>.*?</article>'
+    $panels = [regex]::Matches($html,$panelPattern)
+    if ($panels.Count -ne 1) { throw "La página debe contener una sola tarjeta de descarga de KxCraft: $HtmlPath" }
+    $panel = $panels[0].Value
+    $urlPattern = 'href="https://github\.com/Francho2002/kxcraft/releases/(?:latest/download|download/kxc-[A-Za-z0-9.-]+)/KxCraft\.zip"'
+    $importSpanPattern = '(?is)(<span\b(?=[^>]*\bid="kxcraft-import-url")[^>]*>).*?(</span>)'
+    $anchors = [regex]::Matches($panel,$urlPattern)
+    $importSpans = [regex]::Matches($panel,$importSpanPattern)
+    if ($anchors.Count -eq 1 -and $importSpans.Count -eq 0) {
+        $panel = [regex]::Replace($panel,$urlPattern,('href="' + [string]$Package.url + '"'))
+    }
+    elseif ($anchors.Count -eq 0 -and $importSpans.Count -eq 1) {
+        $panel = [regex]::Replace($panel,$importSpanPattern,[System.Text.RegularExpressions.MatchEvaluator]{ param($m) $m.Groups[1].Value + [string]$Package.url + $m.Groups[2].Value })
+    }
+    else { throw "La tarjeta debe contener un solo enlace o control de copia reconocido a KxCraft.zip: $HtmlPath" }
+    $hashPattern = '(?i)(SHA-256\s*<code\b[^>]*>)[0-9a-f]{64}(</code>)'
+    if ([regex]::Matches($panel,$hashPattern).Count -ne 1) { throw "La tarjeta debe contener un único SHA-256 de KxCraft.zip: $HtmlPath" }
+    $panel = [regex]::Replace($panel,$hashPattern,[System.Text.RegularExpressions.MatchEvaluator]{param($m) $m.Groups[1].Value + [string]$Package.sha256 + $m.Groups[2].Value})
+    $versionSpanPattern = '(?is)(<p>\s*Versi[oó]n\s+<span\b(?=[^>]*\bdata-kx-package-version\b)[^>]*>)[0-9]+\.[0-9]+\.[0-9]+(</span>\s*</p>)'
+    $plainVersionPattern = '(?i)(<p>\s*Versi[oó]n\s+)[0-9]+\.[0-9]+\.[0-9]+(\s*</p>)'
+    if ([regex]::Matches($panel,$versionSpanPattern).Count -eq 1) {
+        $panel = [regex]::Replace($panel,$versionSpanPattern,[System.Text.RegularExpressions.MatchEvaluator]{param($m) $m.Groups[1].Value + $Version + $m.Groups[2].Value})
+    }
+    elseif ([regex]::Matches($panel,$plainVersionPattern).Count -eq 1) {
+        $panel = [regex]::Replace($panel,$plainVersionPattern,[System.Text.RegularExpressions.MatchEvaluator]{param($m) $m.Groups[1].Value + $Version + $m.Groups[2].Value})
+    }
+    else { throw "La tarjeta debe contener una única versión visible de KxCraft: $HtmlPath" }
+    $html = $html.Substring(0,$panels[0].Index) + $panel + $html.Substring($panels[0].Index + $panels[0].Length)
+    [IO.File]::WriteAllText($HtmlPath,$html,(New-Object Text.UTF8Encoding($false)))
+}
+
+function Assert-KxPublicPackagePinHtml([string]$Html, $Package, [string]$Version, [string]$Label) {
+    $panelPattern = '(?is)<article\b(?=[^>]*\bkx-play-panel--pack\b)[^>]*>.*?</article>'
+    $panels = [regex]::Matches($Html,$panelPattern)
+    if ($panels.Count -ne 1) { throw "$Label no contiene una única tarjeta de descarga KxCraft." }
+    $panel = $panels[0].Value
+    $expectedPackageReference = [regex]::Escape([string]$Package.url)
+    $expectedHash = '(?i)SHA-256\s*<code\b[^>]*>' + [regex]::Escape([string]$Package.sha256) + '</code>'
+    $expectedVersionPlain = '(?i)<p>\s*Versi[oó]n\s+' + [regex]::Escape($Version) + '\s*</p>'
+    $expectedVersionSpan = '(?is)<p>\s*Versi[oó]n\s+<span\b(?=[^>]*\bdata-kx-package-version\b)[^>]*>' + [regex]::Escape($Version) + '</span>\s*</p>'
+    if ([regex]::Matches($panel,$expectedPackageReference).Count -ne 1 -or
+        [regex]::Matches($panel,$expectedHash).Count -ne 1 -or
+        ([regex]::Matches($panel,$expectedVersionPlain).Count + [regex]::Matches($panel,$expectedVersionSpan).Count) -ne 1) {
+        throw "$Label no enlaza el ZIP versionado del baseline con su SHA-256 y versión exactos."
+    }
+}
+
+function New-KxBaselineTransitionValidator([string]$ValidatorText, $Package) {
+    if ([string]$Package.url -notmatch '^https://github\.com/Francho2002/kxcraft/releases/download/kxc-\d+\.\d+\.\d+(?:-final)?/KxCraft\.zip$' -or [string]$Package.sha256 -notmatch '^[0-9a-f]{64}$') {
+        throw 'El validador puente requiere el URL versionado y SHA-256 exactos del ZIP baseline.'
+    }
+    $latestImportAssignment = '$importUrl = ''https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip'''
+    $baselineImportAssignment = "`$importUrl = '$([string]$Package.url)'"
+    $assignmentCount = [regex]::Matches($ValidatorText,[regex]::Escape($latestImportAssignment)).Count
+    if ($assignmentCount -eq 1) {
+        $updated = $ValidatorText.Replace($latestImportAssignment,$baselineImportAssignment)
+        $updated = $updated.Replace('The package panel must expose the exact latest ZIP import URL and one copy button, without a manual ZIP download link.','The package panel must expose the exact pinned ZIP import URL and one copy button, without a manual ZIP download link.')
+        return $updated
+    }
+    if ($assignmentCount -gt 1) { throw 'El validador contiene más de una asignación del URL de importación latest.' }
+    if ($ValidatorText.Contains($baselineImportAssignment)) { return $ValidatorText }
+    $oldGate = 'Assert ($html.Contains(''href="https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip"'')) ''The public site must link to the single KxCraft.zip release asset.'''
+    $replacement = @'
+$baselinePackagePanels = [regex]::Matches($html,'(?is)<article\b(?=[^>]*\bkx-play-panel--pack\b)[^>]*>.*?</article>')
+Assert ($baselinePackagePanels.Count -eq 1) 'The public page must contain exactly one KxCraft package panel.'
+$baselinePackagePanel = $baselinePackagePanels[0].Value
+Assert ([regex]::Matches($baselinePackagePanel,[regex]::Escape('@@BASELINE_URL@@')).Count -eq 1) 'The KxCraft package link must match the immutable baseline URL.'
+Assert ([regex]::Matches($baselinePackagePanel,'(?i)SHA-256\s*<code\b[^>]*>@@BASELINE_SHA256@@</code>').Count -eq 1) 'The KxCraft package hash must match the immutable baseline SHA-256.'
+'@
+    $replacement = $replacement.Replace('@@BASELINE_URL@@',[string]$Package.url).Replace('@@BASELINE_SHA256@@',[string]$Package.sha256)
+    $oldGateCount = [regex]::Matches($ValidatorText,[regex]::Escape($oldGate)).Count
+    if ($oldGateCount -eq 0) {
+        if ($ValidatorText.Contains($replacement.TrimEnd([char]13,[char]10))) { return $ValidatorText }
+        throw 'El validador remoto no contiene el gate de importación ni el pin exacto del ZIP baseline actual.'
+    }
+    if ($oldGateCount -ne 1) { throw 'El validador remoto baseline contiene más de un gate latest; se bloquea el commit puente.' }
+    return $ValidatorText.Replace($oldGate,$replacement.TrimEnd([char]13,[char]10))
+}
+
+function Publish-KxBaselineDownloadPagePin($Baseline) {
+    $package = $Baseline.package
+    if ($null -eq $package -or [string]$package.fileName -cne 'KxCraft.zip' -or
+        [string]$package.url -notmatch '^https://github\.com/Francho2002/kxcraft/releases/download/kxc-\d+\.\d+\.\d+(?:-final)?/KxCraft\.zip$' -or
+        [string]$package.sha256 -notmatch '^[0-9a-f]{64}$' -or [long]$package.length -le 0) {
+        throw 'No se puede fijar la página previa al corte: el ZIP baseline no usa una URL versionada y un SHA-256 válidos.'
+    }
+
+    $head = Get-KxRemoteHead
+    $stagingRoot = Join-Path ([IO.Path]::GetTempPath()) ('kx-baseline-page-pin-' + [Guid]::NewGuid().ToString('N'))
+    [IO.Directory]::CreateDirectory($stagingRoot) | Out-Null
+        $fileMap = New-Object System.Collections.Generic.List[object]
+    try {
+        foreach ($repoPath in @('site/index.html','web/public/index.html')) {
+            $remote = Get-KxRemoteRepoFile $repoPath $head
+            if ($null -eq $remote -and $repoPath -ceq 'site/index.html') {
+                throw "No se pudo obtener $repoPath desde el commit actual para preparar el corte seguro."
+            }
+            if ($null -eq $remote) { continue }
+            if ([string]$remote.encoding -cne 'base64' -or [string]::IsNullOrWhiteSpace([string]$remote.content)) { throw "El archivo remoto $repoPath existe pero su contenido no se pudo decodificar con seguridad." }
+            $content = [Convert]::FromBase64String(([string]$remote.content -replace '\s',''))
+            $text = [Text.UTF8Encoding]::new($false,$true).GetString($content)
+            $localPath = Join-Path $stagingRoot ($repoPath.Replace('/','_'))
+            [IO.File]::WriteAllText($localPath,$text,(New-Object Text.UTF8Encoding($false)))
+            Set-KxPublicPackageMetadata $localPath $package ([string]$Baseline.version)
+            $updated = [IO.File]::ReadAllText($localPath)
+            Assert-KxPublicPackagePinHtml $updated $package ([string]$Baseline.version) $repoPath
+            if ($text -cne $updated) { $fileMap.Add([pscustomobject]@{ localPath=$localPath; repositoryPath=$repoPath; binary=$false }) }
+        }
+
+        $remoteValidator = Get-KxRemoteRepoFile '.github/scripts/Validate-GitHubPagesPackwizSnapshot.ps1' $head
+        if ($null -eq $remoteValidator -or [string]$remoteValidator.encoding -cne 'base64' -or [string]::IsNullOrWhiteSpace([string]$remoteValidator.content)) {
+            throw 'No se pudo obtener el validador de Pages vigente desde el mismo HEAD para preparar el puente.'
+        }
+        $validatorBytes = [Convert]::FromBase64String(([string]$remoteValidator.content -replace '\s',''))
+        $validatorText = [Text.UTF8Encoding]::new($false,$true).GetString($validatorBytes)
+        $transitionalValidator = New-KxBaselineTransitionValidator $validatorText $package
+        $validatorPath = Join-Path $stagingRoot 'Validate-GitHubPagesPackwizSnapshot.ps1'
+        [IO.File]::WriteAllText($validatorPath,$transitionalValidator,(New-Object Text.UTF8Encoding($false)))
+        if ($validatorText -cne $transitionalValidator) { $fileMap.Add([pscustomobject]@{ localPath=$validatorPath; repositoryPath='.github/scripts/Validate-GitHubPagesPackwizSnapshot.ps1'; binary=$false }) }
+
+        $live = Get-KxRemoteTextSnapshot 'https://francho2002.github.io/kxcraft/index.html' 1048576
+        $liveAlreadyPinned = $true
+        try { Assert-KxPublicPackagePinHtml $live.text $package ([string]$Baseline.version) 'La página pública actual' }
+        catch { $liveAlreadyPinned = $false }
+        if (!$liveAlreadyPinned -or $fileMap.Count -gt 0) {
+            if ($fileMap.Count -eq 0) { throw 'La página servida parece fijada pero el contenido de origen aún no prueba el pin inmutable del baseline.' }
+            $commit = New-KxRemoteCommit 'KxCraft pin baseline download before channel cutover' @($fileMap.ToArray()) $head
+            $null = Wait-KxPagesDeployment $commit ([int]$script:KxConfig.github.pagesTimeoutSeconds)
+            $live = Get-KxRemoteTextSnapshot 'https://francho2002.github.io/kxcraft/index.html' 1048576
+            Assert-KxPublicPackagePinHtml $live.text $package ([string]$Baseline.version) 'La página pública después del pin baseline'
+            return [pscustomobject]@{ commit=$commit; changed=$true; packageUrl=[string]$package.url; packageSha256=[string]$package.sha256 }
+        }
+        return [pscustomobject]@{ commit=$null; changed=$false; packageUrl=[string]$package.url; packageSha256=[string]$package.sha256 }
+    }
+    finally {
+        if (Test-Path -LiteralPath $stagingRoot) { Remove-Item -LiteralPath $stagingRoot -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Set-KxSignedUpdaterPin([string]$SiteRoot, [string]$PackRoot, [string]$BundlePath, [int]$ExpectedPublishedSequence = -1, [switch]$ForceSequenceAdvance) {
+    $candidateRoot = [IO.Path]::GetFullPath((Split-Path -Parent $SiteRoot))
+    $manifestPath = Join-Path $SiteRoot 'updater\manifest.json'
+    $signaturePath = Join-Path $SiteRoot 'updater\manifest.sig'
+    $manifest = Read-KxJson $manifestPath
+    $sequence = 0
+    if (![int]::TryParse([string]$manifest.sequence,[ref]$sequence) -or $sequence -lt 1) { throw 'La secuencia firmada previa no es válida; no se puede preparar una actualización monotónica.' }
+    $remoteUpdater = Get-KxVerifiedRemoteUpdaterManifest
+    if ($ForceSequenceAdvance) {
+        $manifest.sequence = Get-KxNextUpdaterSequence $sequence ([int]$remoteUpdater.sequence) -ForceAdvance
+    }
+    else {
+        if ($ExpectedPublishedSequence -lt 1 -or [int]$remoteUpdater.sequence -ne $ExpectedPublishedSequence) { throw 'La secuencia firmada remota cambió después de la revisión; no se firma esta publicación.' }
+        $manifest.sequence = Get-KxNextUpdaterSequence $sequence ([int]$remoteUpdater.sequence)
+    }
+    $gate = Read-KxJson (Join-Path $PackRoot 'release.json')
+    if ([string]$gate.state -cne 'PUBLISHED' -or [string]$gate.packTomlUrl -cne $script:KxPackTomlUrl -or [string]$gate.packTomlSha256 -cne (Get-KxSha256 (Join-Path $PackRoot 'pack.toml'))) { throw 'No se firma un pin de Packwiz que no esté publicado y verificado localmente.' }
+    $manifest.state = 'PUBLISHED'
+    $manifest.channels = [ordered]@{
+        KxCraft = [ordered]@{
+            packVersion = [string]$gate.releaseVersion
+            packTomlUrl = $script:KxPackTomlUrl
+            packTomlSha256 = [string]$gate.packTomlSha256
+            modCount = [int]$gate.modCount
+        }
+    }
+    Write-KxJsonAtomic $manifestPath $manifest
+    $bundleVersion = [string]$manifest.updaterVersion
+    if ($bundleVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'La versión del Updater del manifiesto no es válida.' }
+    if ([string]::IsNullOrWhiteSpace($BundlePath)) { throw 'El firmador requiere una ruta explícita al bundle Updater aprobado.' }
+    $expectedBundlePath = Join-Path $candidateRoot ('binaries\distribution-v1\updater\releases\' + $bundleVersion + '\KxCraft-Updater.zip')
+    $bundlePath = [IO.Path]::GetFullPath($BundlePath)
+    if ($bundlePath -cne [IO.Path]::GetFullPath($expectedBundlePath)) { throw 'El bundle pasado al firmador no es el artefacto aprobado dentro del candidato activo.' }
+    $signer = Join-Path $script:KxRoot 'tools\distribution\updater\Sign-KxCraftUpdaterPublishedManifest.ps1'
+    if (!(Test-Path -LiteralPath $signer -PathType Leaf)) { throw 'Falta el firmador oficial del manifiesto RSA.' }
+    $updaterPath = Join-Path $script:KxRoot 'tools\distribution\updater\KxCraft-Updater.ps1'
+    $managedFilesPath = Join-Path $script:KxRoot 'tools\packwiz\KxCraft-ManagedFiles.ps1'
+    foreach ($required in @($bundlePath,$updaterPath,$managedFilesPath)) { if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Pinned Updater bundle/source/helper is incomplete: $required" } }
+    & $signer -CandidateRoot $candidateRoot -ManifestPath $manifestPath -SignaturePath $signaturePath -PackRoot $PackRoot -BundlePath $bundlePath -UpdaterPath $updaterPath -ManagedFilesPath $managedFilesPath
+    return (Read-KxJson $manifestPath)
+}
+
+function New-KxForwardRollback([string]$CandidateSiteRoot, $Baseline, [int]$TimeoutSeconds, $CompatiblePackage = $null) {
+    $rollbackRoot = Join-Path (Split-Path -Parent $CandidateSiteRoot) ('rollback-site-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ'))
+    $candidateRoot = [IO.Path]::GetFullPath((Split-Path -Parent $CandidateSiteRoot))
+    $rollbackRoot = [IO.Path]::GetFullPath($rollbackRoot)
+    $candidatePrefix = $candidateRoot.TrimEnd('\') + '\'
+    if (!$rollbackRoot.StartsWith($candidatePrefix,[StringComparison]::OrdinalIgnoreCase)) { throw 'La ruta temporal de rollback sale del candidato actual.' }
+    [IO.Directory]::CreateDirectory($rollbackRoot) | Out-Null
+    $baselineSiteRoot = [IO.Path]::GetFullPath([string]$Baseline.siteRoot)
+    foreach ($item in (Get-ChildItem -LiteralPath $baselineSiteRoot -Force)) {
+        if ($item.Name -ceq 'pack') { continue }
+        Copy-Item -LiteralPath $item.FullName -Destination $rollbackRoot -Recurse
+    }
+    $candidateManifestPath = Join-Path $CandidateSiteRoot 'updater\manifest.json'
+    $rollbackManifestPath = Join-Path $rollbackRoot 'updater\manifest.json'
+    $candidateManifest = Read-KxJson $candidateManifestPath
+    $candidateSequence = 0
+    if ($candidateManifest.state -cne 'PUBLISHED' -or ![int]::TryParse([string]$candidateManifest.sequence,[ref]$candidateSequence) -or $candidateSequence -lt 1 -or [string]$candidateManifest.updaterVersion -notmatch '^\d+\.\d+\.\d+$') {
+        throw 'El manifiesto candidato no contiene estado, secuencia y versión Updater válidos para el rollback.'
+    }
+    $candidateChannels = @($candidateManifest.channels.PSObject.Properties | Where-Object { $_.MemberType -eq 'NoteProperty' })
+    if ($candidateChannels.Count -ne 1 -or $candidateChannels[0].Name -cne 'KxCraft') { throw 'El rollback requiere el manifiesto candidato del único canal KxCraft.' }
+    $candidateUpdaterVersion = [string]$candidateManifest.updaterVersion
+    $candidateBundle = Join-Path (Split-Path -Parent $CandidateSiteRoot) ('binaries\distribution-v1\updater\releases\' + $candidateUpdaterVersion + '\KxCraft-Updater.zip')
+    if (!(Test-Path -LiteralPath $candidateBundle -PathType Leaf) -or [long](Get-Item -LiteralPath $candidateBundle).Length -ne [long]$candidateManifest.bundle.length -or (Get-KxSha256 $candidateBundle) -cne [string]$candidateManifest.bundle.sha256) {
+        throw 'El bundle Updater del manifiesto candidato no coincide con los bytes disponibles para el rollback.'
+    }
+    Copy-Item -LiteralPath $candidateManifestPath -Destination $rollbackManifestPath -Force
+    $rollbackPack = Join-Path $rollbackRoot 'pack\KxCraft'
+    [IO.Directory]::CreateDirectory((Split-Path -Parent $rollbackPack)) | Out-Null
+    Copy-Item -LiteralPath $Baseline.packRoot -Destination $rollbackPack -Recurse
+
+    $packPath = Join-Path $rollbackPack 'pack.toml'
+    $indexPath = Join-Path $rollbackPack 'index.toml'
+    $packText = [IO.File]::ReadAllText($packPath)
+    $packText = [regex]::Replace($packText,'(?m)^name\s*=\s*"[^"]*"\s*$','name = "KxCraft"')
+    $packText = [regex]::Replace($packText,'(?m)^version\s*=\s*"[^"]*"\s*$',('version = ' + (ConvertTo-KxTomlString ([string]$Baseline.version))))
+    $packText = [regex]::Replace($packText,'(?m)^hash\s*=\s*"[0-9a-f]+"\s*$',('hash = ' + (ConvertTo-KxTomlString (Get-KxSha256 $indexPath))))
+    [IO.File]::WriteAllText($packPath,$packText,(New-Object Text.UTF8Encoding($false)))
+    $release = Read-KxJson (Join-Path $rollbackPack 'release.json')
+    $release.state = 'PUBLISHED'
+    $release.releaseVersion = [string]$Baseline.version
+    $release.packTomlUrl = $script:KxPackTomlUrl
+    $release.packTomlSha256 = Get-KxSha256 $packPath
+    $release.modCount = @($Baseline.mods).Count
+    $release.indexEntryCount = @($Baseline.indexRecords).Count
+    $package = if ($null -ne $CompatiblePackage) { $CompatiblePackage } else { $Baseline.package }
+    if ($null -eq $package -or [string]$package.fileName -cne 'KxCraft.zip' -or [string]$package.sha256 -notmatch '^[0-9a-f]{64}$' -or [long]$package.length -le 0 -or [string]$package.url -notmatch '^https://github\.com/Francho2002/kxcraft/releases/download/kxc-') { throw 'No existe un pin inmutable verificado para restaurar el ZIP del baseline.' }
+    if ($CompatiblePackage) {
+        if (!$package.path -or !(Test-Path -LiteralPath ([string]$package.path) -PathType Leaf) -or [long](Get-Item -LiteralPath ([string]$package.path)).Length -ne [long]$package.length -or (Get-KxSha256 ([string]$package.path)) -cne [string]$package.sha256) { throw 'El paquete de rollback compatible no coincide con el hash local verificado.' }
+    }
+    $release | Add-Member -NotePropertyName packageFileName -NotePropertyValue 'KxCraft.zip' -Force
+    $packageVersionMatch = [regex]::Match([string]$package.url,'^https://github\.com/Francho2002/kxcraft/releases/download/kxc-(\d+\.\d+\.\d+)(?:-final)?/KxCraft\.zip$')
+    if (!$packageVersionMatch.Success) { throw 'No se pudo obtener la versión inmutable del ZIP compatible de rollback.' }
+    $release | Add-Member -NotePropertyName packageVersion -NotePropertyValue $packageVersionMatch.Groups[1].Value -Force
+    $release | Add-Member -NotePropertyName packageLength -NotePropertyValue ([long]$package.length) -Force
+    $release | Add-Member -NotePropertyName packageSha256 -NotePropertyValue ([string]$package.sha256) -Force
+    $release | Add-Member -NotePropertyName packageUrl -NotePropertyValue ([string]$package.url) -Force
+    Write-KxJsonAtomic (Join-Path $rollbackPack 'release.json') $release
+    $rollbackPagePackage = [pscustomobject]@{ url='https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip'; sha256=[string]$package.sha256 }
+    Set-KxPublicPackageMetadata (Join-Path $rollbackRoot 'index.html') $rollbackPagePackage $packageVersionMatch.Groups[1].Value
+
+    $null = Set-KxSignedUpdaterPin -SiteRoot $rollbackRoot -PackRoot $rollbackPack -BundlePath $candidateBundle -ForceSequenceAdvance
+    $validator = Join-Path $script:KxRoot '.github\scripts\Validate-GitHubPagesPackwizSnapshot.ps1'
+    & $validator -SiteRoot $rollbackRoot -PublicSourceHtmlPath (Join-Path $rollbackRoot 'index.html')
+    $rollbackCandidate = [pscustomobject]@{
+        version = [string]$Baseline.version
+        packRoot = $rollbackPack
+        package = $package
+        sources = @{}
+        changes = [pscustomobject]@{ added=@(); updated=@(); removed=@() }
+        profileRecords = @($Baseline.mods)
+    }
+    $rollbackFiles = @(
+        [pscustomobject]@{ localPath=(Join-Path $rollbackRoot 'index.html'); repositoryPath='site/index.html'; binary=$false },
+        [pscustomobject]@{ localPath=(Join-Path $rollbackRoot 'updater\manifest.json'); repositoryPath='site/updater/manifest.json'; binary=$false },
+        [pscustomobject]@{ localPath=(Join-Path $rollbackRoot 'updater\manifest.sig'); repositoryPath='site/updater/manifest.sig'; binary=$false }
+    )
+    $rollbackControls = @(Get-KxPagesReleaseControlFiles | Where-Object { [string]$_.repositoryPath -cne 'web/public/index.html' })
+    $rollbackControls += [pscustomobject]@{ localPath=(Join-Path $rollbackRoot 'index.html'); repositoryPath='web/public/index.html'; binary=$false }
+    $rollbackFiles += @($rollbackControls)
+    $commit = Publish-KxPackSnapshot $rollbackPack 'KxCraft forward-sequence rollback on permanent channel' $rollbackFiles
+    $null = Wait-KxPagesDeployment $commit $TimeoutSeconds
+    $null = Verify-KxRemoteSnapshot $rollbackCandidate $commit $false
+    return $commit
 }
 
 function Invoke-KxPublicationSequence([scriptblock]$PublishAssets, [scriptblock]$VerifyAssets, [scriptblock]$PublishManifest, [scriptblock]$WaitAndVerify, [scriptblock]$RollbackManifest) {
@@ -1015,24 +1606,21 @@ function Invoke-KxPublishUpdate {
     if ($review.status -ceq 'BLOCKED') { throw 'El candidato tiene bloqueos de fuentes; resolver exactamente esos archivos y volver a prepararlo.' }
     $baseline = Get-KxBaseline
     if ($baseline.version -cne [string]$review.baselineVersion) { throw 'El canal cambió desde la preparación. Revisá y prepará nuevamente.' }
+    $remoteUpdater = Get-KxVerifiedRemoteUpdaterManifest
+    $migration = Get-KxChannelMigrationDecision $remoteUpdater $baseline
+    if ([bool]$review.channelMigration -ne [bool]$migration.required) { throw 'El estado de migración del canal cambió desde la preparación. Revisá y prepará nuevamente.' }
+    if ($null -ne $review.PSObject.Properties['signedSequenceBaseline'] -and [int]$review.signedSequenceBaseline -ne [int]$remoteUpdater.sequence) { throw 'La secuencia firmada remota cambió desde la preparación. Revisá y prepará nuevamente.' }
     $profile = Get-KxProfileSnapshot $script:Paths.clientMods $script:Paths.exclusions
     $candidateHashMap = @{}; foreach ($row in $review.profileRecords) { $candidateHashMap[[string]$row.filename] = [string]$row.sha256 }
     if ($candidateHashMap.Count -ne $profile.records.Count) { throw 'El perfil cambió desde la preparación. Revisá y prepará nuevamente.' }
     foreach ($row in $profile.records) { if (!$candidateHashMap.ContainsKey($row.filename) -or $candidateHashMap[$row.filename] -cne $row.sha256) { throw "Cambió el perfil desde la preparación: $($row.filename)." } }
-    $workflowPath = [string]$script:KxConfig.github.pagesWorkflowPath
-    $workflowId = [string]$script:KxConfig.github.pagesWorkflow
-    if ($workflowPath -notmatch '^\.github/workflows/[A-Za-z0-9._-]+\.ya?ml$' -or [IO.Path]::GetFileName($workflowPath) -cne $workflowId) { throw 'La ruta e identidad del workflow Pages no son coherentes.' }
-    $workflow = Get-KxRemoteRepoFile $workflowPath (Get-KxRemoteHead)
-    if ($null -eq $workflow -or $workflow.encoding -cne 'base64') { throw 'No se verificó el workflow Pages remoto. No se modificó el manifiesto.' }
-    $workflowText = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($workflow.content -replace '\s', '')))
-    if ($workflowText -notmatch '(?m)^\s*path:\s*site/\s*$' -or $workflowText -notmatch 'Validate-GitHubPagesPackwizSnapshot' -or $workflowText -notmatch 'actions/deploy-pages@') { throw 'El workflow remoto no confirma despliegue exclusivo de site/, validación Packwiz y GitHub Pages. No se publica.' }
+    $candidatePackage = Assert-KxCandidatePackage $review
+    if ($null -eq $baseline.package) { throw 'El baseline no tiene un ZIP publicado y verificado para rollback.' }
+    $releaseControlFiles = @(Get-KxPagesReleaseControlFiles)
     $hasUploads = [int]$review.uploadCount -gt 0
     $checked = $null
     if (!$hasUploads) {
-        $validation = Join-Path $script:KxRoot '.github\scripts\Validate-GitHubPagesPackwizSnapshot.ps1'
-        & $validation -SiteRoot $review.siteRoot -AllowCandidate
-        $candidatePack = Join-Path $review.siteRoot 'pack\managed-3players'
-        $checked = Assert-KxSnapshot ([pscustomobject]@{ packRoot = $candidatePack })
+        $checked = Assert-KxCandidateForSigning $review.siteRoot ([string]$review.version) $profile.records.Count
         $summaryEntryCount = $checked.entries.Count
     }
     else {
@@ -1044,11 +1632,12 @@ function Invoke-KxPublishUpdate {
     $confirm = Read-Host ("Para publicar escribí exactamente PUBLICAR {0}" -f $review.version)
     if ($confirm -cne ("PUBLICAR {0}" -f $review.version)) { Write-Host 'Publicación cancelada; el canal permanece igual.'; return }
 
-    $validatorCommit = Ensure-KxDynamicValidatorPublished
-    if ($validatorCommit) {
-        Write-Host "Actualizando validador dinámico (commit $validatorCommit)..."
-        $null = Wait-KxPagesDeployment $validatorCommit ([int]$script:KxConfig.github.pagesTimeoutSeconds)
-    }
+    $repo = '{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository
+    $latestBefore = Invoke-KxGhApi 'GET' ("repos/{0}/releases/latest" -f $repo)
+    if ([string]$latestBefore.tag_name -cne [string]$baseline.package.tag) { throw 'La release latest cambió desde que se fijó el baseline; no se firma ni publica.' }
+    $baselineLatestProof = Verify-KxLatestReleasePackage ([string]$baseline.package.sha256) ([long]$baseline.package.length)
+    $candidatePackageProof = Confirm-KxReleasePackage $candidatePackage $true
+
     $assetCommit = $null
     if ($hasUploads) {
         $uploads = @($review.sources.PSObject.Properties | Where-Object { $_.Value.uploadPending })
@@ -1075,7 +1664,7 @@ function Invoke-KxPublishUpdate {
         $review.uploadCount = 0
         Write-KxJsonAtomic (Join-Path $candidateRoot 'candidate.json') $review
     }
-    $packRoot = Join-Path $review.siteRoot 'pack\managed-3players'
+    $packRoot = Join-Path $review.siteRoot 'pack\KxCraft'
     $releasePath = Join-Path $packRoot 'release.json'
     $release = Read-KxJson $releasePath
     if ($assetCommit) { $release.rawBinaryCommit = $assetCommit }
@@ -1088,38 +1677,46 @@ function Invoke-KxPublishUpdate {
         $release.sourceMapSha256 = Get-KxSha256 $sourceMapPath
         Write-KxJsonAtomic $releasePath $release
     }
-    Sync-KxPackCompatibilityChannels $review.siteRoot
     $null = Assert-KxSnapshot ([pscustomobject]@{ packRoot = $packRoot })
-    $remoteCandidate = [pscustomobject]@{ version = $review.version; packRoot = $packRoot; sources = $review.sources; changes = $review.changes; profileRecords = @($review.profileRecords) }
+    $updaterManifest = Read-KxJson (Join-Path $review.siteRoot 'updater\manifest.json')
+    $updaterVersion = [string]$updaterManifest.updaterVersion
+    if ($updaterVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'El manifiesto candidato declara una versión de Updater inválida.' }
+    $updaterBundlePath = Join-Path $candidateRoot ('binaries\distribution-v1\updater\releases\' + $updaterVersion + '\KxCraft-Updater.zip')
+    if (!(Test-Path -LiteralPath $updaterBundlePath -PathType Leaf)) { throw "Falta el bundle Updater verificado para la versión ${updaterVersion}: $updaterBundlePath" }
+    $null = Set-KxSignedUpdaterPin -SiteRoot $review.siteRoot -PackRoot $packRoot -BundlePath $updaterBundlePath -ExpectedPublishedSequence ([int]$remoteUpdater.sequence)
+    $validation = Join-Path $script:KxRoot '.github\scripts\Validate-GitHubPagesPackwizSnapshot.ps1'
+    & $validation -SiteRoot $review.siteRoot
+    $remoteCandidate = [pscustomobject]@{ version = $review.version; packRoot = $packRoot; package = $candidatePackage; sources = $review.sources; changes = $review.changes; profileRecords = @($review.profileRecords) }
     $script:currentPublishCandidate = $remoteCandidate
     $publishFiles = @(
         [pscustomobject]@{ localPath = (Join-Path $review.siteRoot 'index.html'); repositoryPath = 'site/index.html'; binary = $false },
         [pscustomobject]@{ localPath = (Join-Path $review.siteRoot 'updater\manifest.json'); repositoryPath = 'site/updater/manifest.json'; binary = $false },
         [pscustomobject]@{ localPath = (Join-Path $review.siteRoot 'updater\manifest.sig'); repositoryPath = 'site/updater/manifest.sig'; binary = $false }
     )
+    $publishFiles += @($releaseControlFiles)
+
     $sequence = Invoke-KxPublicationSequence `
-        { return $assetCommit } `
-        { param($x) } `
+        { return [pscustomobject]@{ binaryCommit=$assetCommit; candidatePackage=$candidatePackageProof; baselinePackage=$baselineLatestProof } } `
+        { param($assets)
+            if ($null -eq $assets -or !$assets.candidatePackage.verified -or !$assets.baselinePackage.sha256) { throw 'ZIP candidato o ZIP de rollback no pasó la verificación previa a la firma.' }
+            $latestCheck = Invoke-KxGhApi 'GET' ("repos/{0}/releases/latest" -f ('{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository))
+            if ([string]$latestCheck.tag_name -cne [string]$baseline.package.tag) { throw 'La release latest dejó de apuntar al baseline antes de publicar Pages.' }
+            $candidateRelease = Get-KxReleasePackageRecord ([string]$candidatePackageProof.tag)
+            if (![bool]$candidateRelease.release.prerelease -or [long]$candidateRelease.asset.size -ne [long]$candidatePackage.length) { throw 'El asset candidato dejó de estar en prerelease o cambió de tamaño antes de publicar Pages.' }
+            $null = Publish-KxBaselineDownloadPagePin $baseline
+            $latestCheck = Invoke-KxGhApi 'GET' ("repos/{0}/releases/latest" -f ('{0}/{1}' -f $script:KxConfig.github.owner, $script:KxConfig.github.repository))
+            if ([string]$latestCheck.tag_name -cne [string]$baseline.package.tag) { throw 'La release latest cambió durante el pin seguro de la página baseline.' }
+            $null = Promote-KxReleasePackageToLatest $candidatePackage ([string]$baseline.package.tag)
+            $null = Verify-KxLatestReleasePackage ([string]$candidatePackage.sha256) ([long]$candidatePackage.length)
+        } `
         { param($x) Publish-KxPackSnapshot $packRoot ("KxCraft modpack {0}" -f $review.version) $publishFiles } `
-        { param($commit) $url = Wait-KxPagesDeployment $commit ([int]$script:KxConfig.github.pagesTimeoutSeconds); Verify-KxRemoteSnapshot $script:currentPublishCandidate $commit $false } `
         { param($commit)
-            $rollbackRoot = Join-Path $review.candidateRoot 'rollback-site'
-            $rollbackPack = Join-Path $rollbackRoot 'pack\managed-3players'
-            [IO.Directory]::CreateDirectory((Split-Path -Parent $rollbackPack)) | Out-Null
-            Copy-Item -LiteralPath $baseline.packRoot -Destination $rollbackPack -Recurse -Force
-            $oldRelease = Read-KxJson (Join-Path $rollbackPack 'release.json')
-            if ($oldRelease.state -cne 'PUBLISHED') { throw 'El snapshot de rollback no está PUBLISHED.' }
-            Sync-KxPackCompatibilityChannels $rollbackRoot
-            $rollbackFiles = @(
-                [pscustomobject]@{localPath=(Join-Path $rollbackRoot 'index.html');repositoryPath='site/index.html';binary=$false},
-                [pscustomobject]@{localPath=(Join-Path $rollbackRoot 'updater\manifest.json');repositoryPath='site/updater/manifest.json';binary=$false},
-                [pscustomobject]@{localPath=(Join-Path $rollbackRoot 'updater\manifest.sig');repositoryPath='site/updater/manifest.sig';binary=$false}
-            )
-            $rollbackCommit = Publish-KxPackSnapshot $rollbackPack 'KxCraft automatic rollback to last published Packwiz snapshot' $rollbackFiles
-            $null = Wait-KxPagesDeployment $rollbackCommit ([int]$script:KxConfig.github.pagesTimeoutSeconds)
-            $rollbackCommit
-        }
-    $newPackRoot = Join-Path $candidateRoot 'site\pack\managed-3players'
+            $null = Wait-KxPagesDeployment $commit ([int]$script:KxConfig.github.pagesTimeoutSeconds)
+            $null = Verify-KxRemoteSnapshot $script:currentPublishCandidate $commit $false
+            $null = Verify-KxLatestReleasePackage ([string]$candidatePackage.sha256) ([long]$candidatePackage.length)
+        } `
+        { param($commit) New-KxForwardRollback $review.siteRoot $baseline ([int]$script:KxConfig.github.pagesTimeoutSeconds) $candidatePackage }
+    $newPackRoot = Join-Path $candidateRoot 'site\pack\KxCraft'
     $inventoryOutput = Join-Path $candidateRoot 'published-inventory.json'
     $inventoryFiles = foreach ($row in $profile.records) { [pscustomobject]@{ filename = $row.filename; bytes = $row.bytes; sha256 = $row.sha256; modIds = @($row.modIds); projectName = $row.name; profileModVersion = $row.version; selectedForClient = $true } }
     Write-KxJsonAtomic $inventoryOutput ([pscustomobject]@{ schemaVersion = 1; files = @($inventoryFiles); source = 'profile scan verified at publication'; publishedVersion = $review.version })

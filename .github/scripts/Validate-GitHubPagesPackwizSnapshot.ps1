@@ -79,6 +79,13 @@ function Assert-AllowedPackPath([string]$Relative, [string]$Channel) {
     if ($subPath -match '^(pack\.toml|index\.toml|release\.json)$') { return }
     if ($subPath -match '^mods/[^/]+\.jar\.pw\.toml$') { return }
     if ($subPath -match '^(config|defaultconfigs)/[^/]+\.toml$') { return }
+    if ($subPath -cin @(
+        'config/almostunified/duplicates.json',
+        'config/almostunified/startup.json',
+        'config/almostunified/tags.json',
+        'config/almostunified/unification/kxcraft_steel.json',
+        'config/borninchaosoptimizer-common.toml'
+    )) { return }
     if ($subPath -ceq 'servers.dat') { return }
     throw "Unexpected public Packwiz path: $Relative"
 }
@@ -297,10 +304,10 @@ $expectedReleaseUrls = @(
 $expectedReleaseUrl = [string]$kxcraft.Gate.packageUrl
 $packagePanel = Get-KxPackagePanelHtml $html 'Public index.html'
 Assert ($expectedReleaseUrl -cin $expectedReleaseUrls) 'release.json must pin the immutable versioned KxCraft.zip asset.'
-$importUrl = 'https://github.com/Francho2002/kxcraft/releases/download/kxc-1.0.22/KxCraft.zip'
+$importUrl = 'https://github.com/Francho2002/kxcraft/releases/latest/download/KxCraft.zip'
 $visibleImportUrl = '(?is)<span\b(?=[^>]*\bid="kxcraft-import-url")(?=[^>]*\bclass="[^"]*\bkx-import-url\b[^"]*")[^>]*>\s*' + [regex]::Escape($importUrl) + '\s*</span>'
 $copyButton = '(?is)<button\b(?=[^>]*\bid="kxcraft-copy-button")(?=[^>]*\btype="button")[^>]*>'
-Assert ([regex]::Matches($packagePanel,$visibleImportUrl).Count -eq 1 -and [regex]::Matches($packagePanel,$copyButton).Count -eq 1 -and $packagePanel -notmatch '(?is)<a\b[^>]*href="[^"]*KxCraft\.zip') 'The package panel must expose the exact pinned ZIP import URL and one copy button, without a manual ZIP download link.'
+Assert ([regex]::Matches($packagePanel,$visibleImportUrl).Count -eq 1 -and [regex]::Matches($packagePanel,$copyButton).Count -eq 1 -and $packagePanel -notmatch '(?is)<a\b[^>]*href="[^"]*KxCraft\.zip') 'The package panel must expose the exact latest ZIP import URL and one copy button, without a manual ZIP download link.'
 $displayedPackageHashes = [regex]::Matches($packagePanel,'(?is)<code\b(?=[^>]*\bdata-kx-package-sha256\b)[^>]*>(?<sha>[0-9a-f]{64})</code>')
 Assert ($displayedPackageHashes.Count -eq 1 -and $displayedPackageHashes[0].Groups['sha'].Value.ToLowerInvariant() -ceq [string]$kxcraft.Gate.packageSha256) 'The public page must display the exact SHA-256 pinned for KxCraft.zip.'
 Assert ([regex]::Matches($packagePanel,$copyButton).Count -eq 1) 'The page must contain exactly one KxCraft import copy control.'

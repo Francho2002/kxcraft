@@ -1,0 +1,8 @@
+name = "Puddles & Floods"
+filename = "puddleflood-1.1.5+1.21.1-neoforge.jar"
+side = "client"
+
+[download]
+url = "https://cdn.modrinth.com/data/xeRVd78z/versions/E6TfZDKF/puddleflood-1.1.5%2B1.21.1-neoforge.jar"
+hash-format = "sha256"
+hash = "802bb5c7717e110794170a6080a009cfcc0dd9f9ff4d926e0ca540c947b11f02"

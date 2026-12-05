@@ -1,0 +1,21 @@
+{
+  "ignored_recipe_types": [".*"],
+  "ignored_recipe_ids": [".*"],
+  "default_duplicate_rules": {
+    "ignored_fields": ["neoforge:conditions", "group", "category", "show_notification"],
+    "rules": {
+      "cookingtime": "HigherRule",
+      "energy": "HigherRule",
+      "experience": "HigherRule"
+    },
+    "handle_implicit_counts": false
+  },
+  "override_duplicate_rules": {
+    "minecraft:crafting_shaped": {
+      "ignored_fields": ["neoforge:conditions", "group", "category", "show_notification", "pattern", "key"],
+      "rules": {},
+      "handle_implicit_counts": false
+    }
+  },
+  "compare_all": false
+}

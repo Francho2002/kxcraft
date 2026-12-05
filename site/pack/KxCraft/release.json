@@ -1,134 +1,26 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "releaseVersion": "1.0.22",
+  "releaseVersion": "1.0.23",
   "packTomlUrl": "https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml",
-  "packTomlSha256": "839526e61308774c606f315dc92f57eec2c77f66a7a1e4b5c8703df8edf36a30",
-  "modCount": 220,
-  "indexEntryCount": 220,
-  "requestedClientModCount": 220,
-  "requestedServerOfficialModCount": 205,
-  "stagedClientModCount": 220,
-  "stagedServerJarCount": 210,
-  "stagedServerOfficialCount": 205,
-  "preservedServerExtraCount": 5,
+  "packTomlSha256": "4fcfcdaf42830b6cfd6fa1fb9f051b045db2215c33a82bee2501e99a5cdc98d6",
+  "packwizSha256": "61162eb54c51cbc6f501862499f674ca57c26d0ade185912e2c9db0d93a6fb12",
+  "modCount": 228,
+  "indexEntryCount": 233,
   "downloadableGitHubModCount": 23,
-  "downloadableModrinthModCount": 156,
-  "downloadableCurseForgeModCount": 41,
+  "downloadableModrinthModCount": 158,
+  "downloadableCurseForgeModCount": 47,
   "zipSeededPreservedModCount": 0,
   "rawBinaryCommit": "0c7c15ad3e95e1fde8df9baab60e56229f4133fa",
   "exactSourceBlockerCount": 0,
-  "sourceMapSha256": "5a0d226b1c17cf596449f94bea89a84029aad323962c1b479b578221c8d5702c",
-  "completeRequestedInventory": true,
-  "blockedMod": null,
-  "blocker": null,
-  "unresolvedRequestedModCount": 0,
-  "releaseReadiness": "HOTFIX_3_PUBLISHED_RUNTIME_TESTS_NOT_RUN",
-  "dependencyBlocker": null,
-  "localOnlyModCount": 0,
-  "ftbQuestsIncluded": false,
-  "securityBreachEnabledByDefault": true,
-  "securityBreachRuntimeValidation": "NOT_VALIDATED",
+  "sourceMapSha256": "bf655a9c7ee280a169245583d791adf934c0ddcbe6d06aa4804a466a09aad228",
   "packageFileName": "KxCraft.zip",
-  "packageVersion": "1.0.22",
-  "packageUrl": "https://github.com/Francho2002/kxcraft/releases/download/kxc-1.0.22/KxCraft.zip",
-  "packagePublicationState": "PUBLISHED",
+  "packageVersion": "1.0.23",
+  "packageUrl": "https://github.com/Francho2002/kxcraft/releases/download/kxc-1.0.23/KxCraft.zip",
+  "packagePublicationState": "PUBLISHED_AND_HASH_VERIFIED",
   "packageLength": 270539337,
   "packageSha256": "ee37632c637f6313e13b9a9be8722cffea09063d33e3d83f2bf55d437042fad7",
-  "carryForwardRetirement": "NoTimeOut 1.0.1 restored server-side as a local extra; Packet Fixer 3.3.1 removed from client Packwiz and server.",
-  "dependencyAuditState": "AMBUSH 1.1.9 and Create Aeronautics: Discovery 2.3.0 removed from client Packwiz. AMBUSH was already archived from the server; Discovery server JAR removed with a verified backup. No runtime test was run.",
-  "candidateExpected": {
-    "clientMods": 220,
-    "clientIndexedMods": 220,
-    "serverOfficialJars": 205,
-    "serverStagedOfficialJars": 205,
-    "serverActualJarsWithPreservedExtras": 210
-  },
-  "loconauticsRetained": true,
-  "magnumTorchRetired": true,
-  "compatibility": {
-    "version": "1.1.3",
-    "modId": "aeronauticscompat",
-    "sha256": "5204e1f901f20749673e384d18f73c1222f97c3efce28ff75c8fe782a55b1226",
-    "integrations": "automatic"
-  },
-  "replacedMod": {
-    "removed": "Corpse 1.1.22",
-    "added": "Sable: Ragdoll Corpse 0.4.0"
-  },
-  "packageSourceVersion": "1.0.21",
-  "packageInstallability": "KxCraft.zip is the unchanged lightweight Prism import shell; permanent Packwiz channel KxCraft sequence 17 supplies 220 mods.",
-  "candidatePublicationBlocker": null,
-  "heldMod": null,
-  "packwizSha256": "c6ceff4f424c62f68685033cd312c535ccb21397b150d0fbd9be462ac38a346e",
-  "noTimeoutDecision": "NoTimeOut 1.0.1 restored to the server; Packet Fixer 3.3.1 removed from server and client Packwiz. SNF unchanged.",
-  "packagePublicationBlocker": null,
-  "runtimeValidation": {
-    "client": "NOT_RUN_FOR_HOTFIX_3",
-    "server": "NOT_RUN_FOR_HOTFIX_3",
-    "packwizInstall": "STATIC_GATE_ONLY_FOR_HOTFIX_3",
-    "world": "NOT_USED",
-    "liveServer": "NOT_STARTED",
-    "isolatedRuntime": "PASS_ISOLATED_SERVER_START",
-    "distantHorizonsShaders": "OMITTED_BY_OWNER_AUTHORIZATION_NOT_TESTED",
-    "astralMechanics": "OMITTED_BY_OWNER_AUTHORIZATION_NOT_TESTED",
-    "illTemperedMechanics": "OMITTED_BY_OWNER_AUTHORIZATION_NOT_TESTED"
-  },
-  "snfBinaryCommit": "0c7c15ad3e95e1fde8df9baab60e56229f4133fa",
-  "snfSha256": "100c3746d61f0d0b399e2cce54a64b7b65db5fd102647238d25f59930ae9048f",
-  "snfPublication": {
-    "modId": "sable_network_fix",
-    "version": "0.1.0-dev",
-    "sha256": "100c3746d61f0d0b399e2cce54a64b7b65db5fd102647238d25f59930ae9048f",
-    "immutableSource": "https://raw.githubusercontent.com/Francho2002/kxcraft/0c7c15ad3e95e1fde8df9baab60e56229f4133fa/binaries/mods/sable-network-fix-0.1.0-dev.jar",
-    "authorizedByOwner": true
-  },
-  "serverApplication": {
-    "state": "APPLIED_WITH_VERIFIED_BACKUP",
-    "removedJarCount": 1,
-    "addedJarCount": 2,
-    "resultingJarCount": 213,
-    "archiveCreated": true,
-    "worldOrPlayerDataModified": false,
-    "mainServerStarted": false,
-    "appliedAt": "2026-11-30T04:47:52.2631792-03:00",
-    "backupCreated": true,
-    "hotfix3": {
-      "state": "APPLIED_WITH_VERIFIED_BACKUP",
-      "removedJarCount": 1,
-      "resultingJarCount": 210,
-      "backupPath": "C:\\Users\\panch\\OneDrive\\Desktop\\KxCraft\\server\\_desechos\\KxCraft-1.0.22-hotfix3-discovery-20261202\\aeronauticsdiscovery-2.3.0.jar",
-      "backupSha256": "f84c16b01da7de19062a75e31898816a436352138a467e8a2f099aac166b00c3",
-      "worldOrPlayerDataModified": false,
-      "mainServerStarted": false
-    }
-  },
-  "serverStateBeforeHotfix2": {
-    "jarCount": 211,
-    "officialCount": 206,
-    "preservedExtraCount": 5,
-    "ambush": "ALREADY_ARCHIVED",
-    "mannedCannons": "ALREADY_ARCHIVED"
-  },
-  "hotfix3": {
-    "clientRemoved": [
-      {
-        "name": "AMBUSH",
-        "filename": "ambush-1.1.9.jar",
-        "sha256": "595dc48c5fefbec3a008f01b93598cbada1c5a1e80fc3cdbbd30c2ab53931314",
-        "status": "REMOVED_FROM_PACKWIZ"
-      },
-      {
-        "name": "Create Aeronautics: Discovery",
-        "filename": "aeronauticsdiscovery-2.3.0.jar",
-        "sha256": "f84c16b01da7de19062a75e31898816a436352138a467e8a2f099aac166b00c3",
-        "status": "REMOVED_FROM_PACKWIZ"
-      }
-    ],
-    "serverDiscoveryJar": "REMOVED_WITH_VERIFIED_BACKUP",
-    "ambushServerJar": "ALREADY_ARCHIVED_BEFORE_HOTFIX_2",
-    "otherPackwizEntriesChanged": 0,
-    "runtimeTests": "NOT_RUN"
-  },
-  "updaterSequence": 17
+  "functionalValidation": "NOT_RUN_BY_OWNER_REQUEST",
+  "previousRuntimeEvidence": "Partial isolated runtime evidence remains documented in the private validation reports; omitted functional checks are not declared passed.",
+  "datapackDelivery": "AUTOMATIC_SERVER_DELTA_INSTALL_AND_ENABLE; DELTA_NOT_APPLIED"
 }

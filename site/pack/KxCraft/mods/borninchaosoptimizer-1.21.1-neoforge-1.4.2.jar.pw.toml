@@ -1,0 +1,7 @@
+name = "Born in Chaos Bug Fixes"
+filename = "borninchaosoptimizer-1.21.1-neoforge-1.4.2.jar"
+side = "client"
+[download]
+url = "https://edge.forgecdn.net/files/9884/044/borninchaosoptimizer-1.21.1-neoforge-1.4.2.jar"
+hash-format = "sha256"
+hash = "1eb203b27655ed8837b30941175bdf23f950a9ed655514632fc6e52f0e50e274"

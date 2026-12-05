@@ -1,0 +1,7 @@
+name = "Slate Chat"
+filename = "slate-chat-neoforge-1.21.1-1.1.0.jar"
+side = "client"
+[download]
+url = "https://edge.forgecdn.net/files/9187/128/slate-chat-neoforge-1.21.1-1.1.0.jar"
+hash-format = "sha256"
+hash = "c2f2b97c7408a1c602d61ed025090126431d2596d5289f911957ec2c603c99c0"

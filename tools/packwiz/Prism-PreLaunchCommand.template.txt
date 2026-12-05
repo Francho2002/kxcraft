@@ -1,0 +1,5 @@
+PowerShell wrapper for a future PrismLauncher-Cracked 11.1.1 instance:
+
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "$INST_DIR\kxcraft-prelaunch.ps1" -PackTomlUrl "https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml"
+
+This template uses the permanent KxCraft URL. Do not replace or parameterize it. The wrapper invokes the pinned official Packwiz bootstrap with `-g -s client`, validates the current remote Packwiz hashes against installed client files, updates only the managed KxCraft entry in `servers.dat`, and returns nonzero on any failure so Prism does not start Minecraft.
