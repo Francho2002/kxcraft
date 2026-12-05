@@ -17,7 +17,7 @@
   "packageFileName": "KxCraft.zip",
   "packageVersion": "1.0.23",
   "packageUrl": "https://github.com/Francho2002/kxcraft/releases/download/kxc-1.0.23-final/KxCraft.zip",
-  "packagePublicationState": "PENDING_RELEASE_PUBLICATION",
+  "packagePublicationState": "PUBLISHED_AND_HASH_VERIFIED",
   "packageLength": 270539465,
   "packageSha256": "4cf1fdc1240493f3c6d7fba769830e884f4424c896c636ee545e5e9bb4bc47b0",
   "functionalValidation": "NOT_RUN_BY_OWNER_REQUEST",
