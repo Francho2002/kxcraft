@@ -217,12 +217,13 @@ foreach ($file in $allFiles) { Assert (($file.Attributes -band [IO.FileAttribute
 $actual = @($allFiles | ForEach-Object { Get-RelativeFile $root $_.FullName } | Sort-Object -Culture 'en-US')
 $expected = @{}
 foreach ($path in $publicWebFiles) { $expected[$path] = $true }
-foreach ($path in @('updater/manifest.json','updater/manifest.sig')) { $expected[$path] = $true }
+$contentManifestFiles = @('updater/content/manifest.json','updater/content/manifest.sig')
+foreach ($path in @('updater/manifest.json','updater/manifest.sig') + $contentManifestFiles) { $expected[$path] = $true }
 
 foreach ($path in $actual) {
     Assert ($path -notmatch '(?i)(^|/)(\.env|.*\.key|.*\.p12|.*\.pem)$') "Private/secret-like file is forbidden in Pages: $path"
     Assert ($path -notmatch '(?i)\.(jar|zip|mca|nbt)$') "Binary/world archive is forbidden in Pages: $path"
-    if ($path -notin $publicWebFiles -and $path -notin @('updater/manifest.json','updater/manifest.sig')) {
+    if ($path -notin $publicWebFiles -and $path -notin @('updater/manifest.json','updater/manifest.sig') -and $path -notin $contentManifestFiles) {
         $prefixChannel = $null
         foreach ($channel in $channels) { if ($path.StartsWith("pack/$channel/",[StringComparison]::OrdinalIgnoreCase)) { $prefixChannel = $channel; break } }
         Assert ($null -ne $prefixChannel) "Unexpected public file: $path"
