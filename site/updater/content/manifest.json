@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "state": "PUBLISHED",
+  "sequence": 1,
+  "components": {
+    "config": {
+      "revision": "r0",
+      "entries": []
+    },
+    "resourcepacks": {
+      "revision": "r0",
+      "entries": []
+    }
+  }
+}
