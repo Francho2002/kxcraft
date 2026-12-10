@@ -1,4 +1,4 @@
-Set-StrictMode -Version Latest
+﻿Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 function Get-KxManagedFileState([string]$MinecraftDirectory, [string]$PackTomlUrl) {
@@ -32,11 +32,8 @@ function Get-KxManagedFileState([string]$MinecraftDirectory, [string]$PackTomlUr
 function Test-KxManagedRelativePath([string]$RelativePath) {
     if ([string]::IsNullOrWhiteSpace($RelativePath) -or $RelativePath.Contains('\') -or
         [IO.Path]::IsPathRooted($RelativePath) -or $RelativePath -match '(^|/)\.\.(/|$)' -or
-        $RelativePath -notmatch '^(mods|resourcepacks|shaderpacks)/[^/]+(?:/[^/]+)*$') {
+        $RelativePath -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') {
         throw "Unsafe managed file path: $RelativePath"
-    }
-    if ($RelativePath.StartsWith('mods/', [StringComparison]::Ordinal) -and $RelativePath -notmatch '^mods/[^/]+\.jar$') {
-        throw "Only direct client mod JARs can be retired automatically: $RelativePath"
     }
 }
 
@@ -71,9 +68,8 @@ function Get-KxPackwizCachedModState([string]$MinecraftDirectory) {
     foreach ($entryProperty in $cache.cachedFiles.PSObject.Properties) {
         $entry = $entryProperty.Value
         $relative = [string]$entry.cachedLocation
-        if (!$relative.StartsWith('mods/', [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if ($relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') { continue }
         Test-KxManagedRelativePath $relative
-        if ($relative -notmatch '^mods/[^/]+\.jar$') { throw "Packwiz cache contains an unsafe managed mod path: $relative" }
 
         $hashType = [string]$entry.linkedFileHash.type
         $hash = [string]$entry.linkedFileHash.value
@@ -112,17 +108,26 @@ function Assert-KxManagedModsBeforePackwiz([string]$MinecraftDirectory, [string]
         }
     }
 
+    foreach($directoryName in @('shaderpacks','config')) {
+        $directoryPath = Join-Path $root $directoryName
+        if (Test-Path -LiteralPath $directoryPath) {
+            if (!(Test-Path -LiteralPath $directoryPath -PathType Container) -or ((Get-Item -LiteralPath $directoryPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "The $directoryName path is not a safe directory; refusing Packwiz update."
+            }
+        }
+    }
+
     $previous = Get-KxManagedFileState $root $PackTomlUrl
     $packwizPrevious = Get-KxPackwizCachedModState $root
     $allPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 
     foreach ($relative in @($previous.Files.Keys)) {
-        if ([string]$relative -match '^mods/[^/]+\.jar$') { [void]$allPaths.Add([string]$relative) }
+        if ([string]$relative -match '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') { [void]$allPaths.Add([string]$relative) }
     }
     foreach ($relative in @($packwizPrevious.Keys)) { [void]$allPaths.Add([string]$relative) }
     foreach ($relative in @($CurrentFiles.Keys)) {
         Test-KxManagedRelativePath ([string]$relative)
-        if ([string]$relative -notmatch '^mods/[^/]+\.jar$') { throw "Only direct mod JARs can be preflighted before Packwiz: $relative" }
+        if ([string]$relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') { throw "Unsupported Packwiz managed file path before update: $relative" }
         if ([string]$CurrentFiles[$relative] -notmatch '^[0-9a-f]{64}$') { throw "Invalid current managed SHA-256: $relative" }
         [void]$allPaths.Add([string]$relative)
     }
@@ -131,11 +136,11 @@ function Assert-KxManagedModsBeforePackwiz([string]$MinecraftDirectory, [string]
         $path = Join-Path $root ($relative.Replace('/', [IO.Path]::DirectorySeparatorChar))
         if (!(Test-Path -LiteralPath $path)) { continue }
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
-            throw "A non-file occupies managed mod path '$relative'; preserving it and blocking Packwiz before it can change files."
+            throw "A non-file occupies managed Packwiz path '$relative'; preserving it and blocking Packwiz before it can change files."
         }
         $item = Get-Item -LiteralPath $path -Force
         if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "A reparse point occupies managed mod path '$relative'; preserving it and blocking Packwiz before it can change files."
+            throw "A reparse point occupies managed Packwiz path '$relative'; preserving it and blocking Packwiz before it can change files."
         }
         try { $actualHash = Get-KxManagedFileSha256 $path }
         catch { throw "Could not verify '$relative' before Packwiz; preserving it and blocking update. Details: $($_.Exception.Message)" }
@@ -147,10 +152,22 @@ function Assert-KxManagedModsBeforePackwiz([string]$MinecraftDirectory, [string]
         if ($hasCurrent) { [void]$knownHashes.Add([string]$CurrentFiles[$relative]) }
 
         if (!$knownHashes.Contains($actualHash)) {
-            if ($hasCurrent -and !$previous.Files.ContainsKey($relative) -and !$packwizPrevious.ContainsKey($relative)) {
-                throw "Unmanaged or personal JAR collides with the KxCraft target '$relative'; preserving it and blocking Packwiz."
+            $replaceableCurrentAsset = ([string]$relative -match '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') -and $hasCurrent
+            if ($replaceableCurrentAsset) {
+                # Packwiz is authoritative for current shader assets and its selector marker.
+                # The transaction records the actual prior bytes so a failed replacement can roll back.
+                continue
             }
-            throw "Managed JAR '$relative' was modified since its last verified version; preserving it and blocking Packwiz before overwrite or removal."
+            $unownedShaderTarget = ([string]$relative -match '^shaderpacks/[^/]+\.zip$') -and $hasCurrent -and !$previous.Files.ContainsKey($relative) -and !$packwizPrevious.ContainsKey($relative)
+            if ($unownedShaderTarget) {
+                # Packwiz has explicit ownership of shaderpacks. The transaction layer records this preexisting file
+                # and restores it if the Packwiz update fails; mods and configuration collisions remain protected.
+                continue
+            }
+            if ($hasCurrent -and !$previous.Files.ContainsKey($relative) -and !$packwizPrevious.ContainsKey($relative) -and $actualHash -cne [string]$CurrentFiles[$relative]) {
+                throw "Unmanaged or personal file collides with the KxCraft target '$relative'; preserving it and blocking Packwiz."
+            }
+            throw "Managed file '$relative' was modified since its last verified version; preserving it and blocking Packwiz before overwrite or removal."
         }
     }
     return [pscustomobject]@{ ManagedFiles = $previous.Files; PackwizFiles = $packwizPrevious }
@@ -290,6 +307,7 @@ function Test-KxContentFatalTransportError([Exception]$Exception) {
 }
 
 function Get-KxContentHttpsBytes([Uri]$Uri, [long]$MaximumBytes, [string]$Description) {
+    $script:KxCurrentRemoteContext = [pscustomobject]@{ Stage = $Description; Url = $Uri.AbsoluteUri }
     $timeoutMilliseconds = 30000
     $deadlineVariable = Get-Variable -Name KxHttpDeadlineUtc -Scope Script -ErrorAction SilentlyContinue
     if ($null -ne $deadlineVariable -and $null -ne $deadlineVariable.Value) {
@@ -305,7 +323,7 @@ function Get-KxContentHttpsBytes([Uri]$Uri, [long]$MaximumBytes, [string]$Descri
     $request.CachePolicy = [Net.Cache.HttpRequestCachePolicy]::new([Net.Cache.HttpRequestCacheLevel]::NoCacheNoStore)
     $request.Timeout = $timeoutMilliseconds
     $request.ReadWriteTimeout = $timeoutMilliseconds
-    $request.UserAgent = 'KxCraft-Updater/1.0.6'
+    $request.UserAgent = 'KxCraft-Updater/1.0.7'
     $response = $null
     $stream = $null
     $memory = New-Object IO.MemoryStream
@@ -378,38 +396,6 @@ function Test-KxContentManifestSignature([byte[]]$ManifestBytes, [byte[]]$Signat
         $rsa.ImportCspBlob([Convert]::FromBase64String($TrustedPublicKeyCspBase64))
         return [bool]$rsa.VerifyData($ManifestBytes, 'SHA256', $signature)
     } finally { $rsa.Dispose() }
-}
-
-function Get-KxAuthenticatedManifestCache([string]$MinecraftDirectory, [string]$TrustedPublicKeyCspBase64) {
-    $state = Get-KxContentState $MinecraftDirectory
-    if (!$state.Exists -or $null -eq $state.AuthenticatedManifest) { throw 'No previously applied authenticated selective-content manifest is cached.' }
-    try {
-        $manifestBytes = [Convert]::FromBase64String([string]$state.AuthenticatedManifest.ManifestBase64)
-        $signatureBytes = [Convert]::FromBase64String([string]$state.AuthenticatedManifest.SignatureBase64)
-    } catch { throw 'Cached selective-content manifest cannot be decoded; refusing offline fallback.' }
-    if ($manifestBytes.Length -lt 1 -or $manifestBytes.Length -gt 1048576 -or $signatureBytes.Length -lt 1 -or $signatureBytes.Length -gt 16384) { throw 'Cached selective-content manifest exceeds size limits.' }
-    $manifestSha = Get-KxContentSha256Bytes $manifestBytes
-    if ($manifestSha -cne $state.ManifestSha256) { throw 'Cached selective-content manifest does not match the last committed state.' }
-    if (!(Test-KxContentManifestSignature $manifestBytes $signatureBytes $TrustedPublicKeyCspBase64)) { throw 'Cached selective-content manifest signature is invalid; refusing offline fallback.' }
-    $manifestText = Get-KxContentStrictUtf8 $manifestBytes
-    try {
-        Assert-KxJsonNoDuplicateProperties $manifestText
-        $manifest = ConvertFrom-Json -InputObject $manifestText -ErrorAction Stop
-    } catch { throw "Cached selective-content manifest is malformed: $($_.Exception.Message)" }
-    $sequence = 0
-    if ([string]$manifest.state -cne 'PUBLISHED' -or ![int]::TryParse([string]$manifest.sequence, [Globalization.NumberStyles]::None, [Globalization.CultureInfo]::InvariantCulture, [ref]$sequence) -or $sequence -ne $state.Sequence) {
-        throw 'Cached selective-content manifest is not the exact last committed sequence; refusing replay.'
-    }
-    return [pscustomobject]@{ ManifestBytes=$manifestBytes; SignatureBytes=$signatureBytes; Manifest=$manifest; ManifestSha256=$manifestSha }
-}
-
-function Test-KxDeferContentWithoutPriorCache([string]$MinecraftDirectory, [string]$Phase, [string]$Cause) {
-    $state = Get-KxContentState $MinecraftDirectory
-    if ($state.Exists -and $null -ne $state.AuthenticatedManifest) { return $false }
-    $safeCause = [Regex]::Replace([string]$Cause, '[\r\n\x00-\x1f]+', ' ')
-    Write-KxContentLog $MinecraftDirectory ("DEFER phase=$Phase reason=transient-transport-without-prior-authenticated-cache cause=$safeCause")
-    Write-Warning 'KxCraft: la conexion fallo temporalmente antes de poder sincronizar configuraciones y resource packs. No habia un manifiesto anterior autenticado; esos archivos se preservaron y se comprobaran en el proximo inicio. La instalacion de mods se valida por separado.'
-    return $true
 }
 
 function Test-KxContentPath([string]$RelativePath, [string]$Component) {
@@ -593,7 +579,7 @@ function Invoke-KxTomlContentMerge([string]$Text, [object[]]$Operations) {
     foreach ($operation in $Operations) {
         $section = [string]$operation.section
         $key = [string]$operation.key
-        if ($key -cnotmatch '^[A-Za-z0-9_-]+$' -or $section -cmatch '[\r\n\[\]]') { throw 'TOML merge requires an existing section and a bare key name.' }
+        if ($key -cnotmatch '^[A-Za-z0-9_-]+$' -or $section -cmatch '[\r\n\[\]]') { throw 'TOML merge requires a valid section and a bare key name.' }
         $currentSection = ''
         $sectionMatches = 0
         $keyMatches = [Collections.Generic.List[int]]::new()
@@ -608,7 +594,44 @@ function Invoke-KxTomlContentMerge([string]$Text, [object[]]$Operations) {
             if ($currentSection -cne $section) { continue }
             if ($core -cmatch ('^(?<prefix>\s*' + [regex]::Escape($key) + '\s*=\s*)(?<rest>.*)$')) { $keyMatches.Add($i) }
         }
-        if (($section -eq '' -and $sectionMatches -gt 0) -or $sectionMatches -gt 1 -or $keyMatches.Count -ne 1) { throw "TOML merge target must resolve to exactly one existing key: [$section] $key" }
+        if (($section -eq '' -and $sectionMatches -gt 0) -or $sectionMatches -gt 1 -or ($section -ne '' -and $sectionMatches -ne 1) -or $keyMatches.Count -gt 1) { throw "TOML merge target is ambiguous or its section is missing: [$section] $key" }
+        $newValue = ConvertTo-KxTomlValue $operation.value
+        if ($keyMatches.Count -eq 0) {
+            if ($operation.PSObject.Properties['expected']) {
+                if ([string]$operation.onMismatch -ceq 'skip') { continue }
+                throw "TOML merge precondition failed for missing [$section] $key; preserving the file."
+            }
+            $newline = "`r`n"
+            foreach ($candidateLine in $result) {
+                if ($candidateLine.EndsWith("`r`n")) { $newline = "`r`n"; break }
+                if ($candidateLine.EndsWith("`n")) { $newline = "`n"; break }
+                if ($candidateLine.EndsWith("`r")) { $newline = "`r"; break }
+            }
+            $insertAt = $result.Length
+            if ($section -eq '') {
+                for ($i = 0; $i -lt $result.Length; $i++) {
+                    $candidateCore = $result[$i].TrimEnd("`r", "`n")
+                    if ($candidateCore -match '^\s*(?:\[\[.*\]\]|\[.*\])\s*(?:#.*)?$') { $insertAt = $i; break }
+                }
+            }
+            if ($section -ne '') {
+                for ($i = 0; $i -lt $result.Length; $i++) {
+                    $candidateCore = $result[$i].TrimEnd("`r", "`n")
+                    if ($candidateCore -cmatch ('^\s*\[' + [regex]::Escape($section) + '\]\s*(?:#.*)?$')) { $insertAt = $i + 1; break }
+                }
+            }
+            if ($insertAt -eq $result.Length -and $result.Length -gt 0 -and !$result[$result.Length - 1].EndsWith("`n") -and !$result[$result.Length - 1].EndsWith("`r")) {
+                $result[$result.Length - 1] += $newline
+            }
+            $rebuilt = [Collections.Generic.List[string]]::new()
+            for ($i = 0; $i -lt $result.Length; $i++) {
+                if ($i -eq $insertAt) { $rebuilt.Add($key + ' = ' + $newValue + $newline) }
+                $rebuilt.Add($result[$i])
+            }
+            if ($insertAt -eq $result.Length) { $rebuilt.Add($key + ' = ' + $newValue + $newline) }
+            $result = $rebuilt.ToArray()
+            continue
+        }
         $index = $keyMatches[0]
         $line = $result[$index]
         $eol = ''
@@ -635,7 +658,6 @@ function Invoke-KxTomlContentMerge([string]$Text, [object[]]$Operations) {
         $beforeComment = $rest.Substring(0, $commentAt)
         $comment = $rest.Substring($commentAt)
         $oldValue = $beforeComment.Trim()
-        $newValue = ConvertTo-KxTomlValue $operation.value
         if ($operation.PSObject.Properties['expected']) {
             $expectedValue = ConvertTo-KxTomlValue $operation.expected
             if ($oldValue -cne $expectedValue) {
@@ -649,6 +671,80 @@ function Invoke-KxTomlContentMerge([string]$Text, [object[]]$Operations) {
         $result[$index] = $match.Groups['prefix'].Value + $newValue + $suffixWhitespace + $comment + $eol
     }
     return [string]::Join('', $result)
+}
+
+function Invoke-KxSnbtContentMerge([string]$Text, [object[]]$Operations) {
+    if ([string]::IsNullOrEmpty($Text)) { throw 'Cannot merge an empty SNBT configuration.' }
+    if ($Operations.Count -lt 1 -or $Operations.Count -gt 8) { throw 'SNBT merge operation count is invalid.' }
+    $lines = [Collections.Generic.List[object]]::new()
+    $position = 0
+    while ($position -lt $Text.Length) {
+        $newlineAt = $Text.IndexOfAny([char[]]@("`r", "`n"), $position)
+        if ($newlineAt -lt 0) { $lines.Add([pscustomobject]@{ Core = $Text.Substring($position); Eol = '' }); $position = $Text.Length; break }
+        $eol = if ($Text[$newlineAt] -eq "`r" -and ($newlineAt + 1) -lt $Text.Length -and $Text[$newlineAt + 1] -eq "`n") { "`r`n" } else { [string]$Text[$newlineAt] }
+        $lines.Add([pscustomobject]@{ Core = $Text.Substring($position, $newlineAt - $position); Eol = $eol })
+        $position = $newlineAt + $eol.Length
+    }
+    foreach ($operation in $Operations) {
+        if ([string]$operation.op -cne 'set' -or [string]$operation.key -cne 'font_scale' -or !$operation.PSObject.Properties['value']) {
+            throw 'SNBT selective merge permits only setting FTB Chunks font_scale.'
+        }
+        $newValue = [string]$operation.value
+        if ($newValue -cnotmatch '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD]$') { throw 'SNBT font_scale must be a decimal token with the d suffix.' }
+        $numericValue = 0.0
+        $numericText = $newValue.Substring(0, $newValue.Length - 1)
+        if (![double]::TryParse($numericText, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$numericValue) -or $numericValue -lt 0.1 -or $numericValue -gt 5.0) {
+            throw 'SNBT font_scale is outside the supported FTB Chunks range 0.1–5.0.'
+        }
+        $fontScaleIndexes = [Collections.Generic.List[int]]::new()
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].Core -cmatch '^\s*font_scale\s*:') { $fontScaleIndexes.Add($i) }
+        }
+        if ($fontScaleIndexes.Count -gt 1) { throw 'SNBT font_scale is duplicated; preserving the file.' }
+        if ($fontScaleIndexes.Count -eq 1) {
+            $index = $fontScaleIndexes[0]
+            $line = $lines[$index]
+            $match = [regex]::Match($line.Core, '^(?<prefix>\s*font_scale\s*:\s*)(?<value>[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD])(?<suffix>\s*(?:#.*)?)$')
+            if (!$match.Success) { throw 'SNBT font_scale line is malformed; preserving the file.' }
+            $oldValue = $match.Groups['value'].Value
+            if ($operation.PSObject.Properties['expected'] -and $oldValue -cne [string]$operation.expected) {
+                if ([string]$operation.onMismatch -ceq 'skip') { continue }
+                throw 'SNBT font_scale merge precondition failed; preserving the file.'
+            }
+            if ($oldValue -cne $newValue) { $lines[$index].Core = $match.Groups['prefix'].Value + $newValue + $match.Groups['suffix'].Value }
+            continue
+        }
+        if ($operation.PSObject.Properties['expected']) {
+            if ([string]$operation.onMismatch -ceq 'skip') { continue }
+            throw 'SNBT font_scale merge precondition failed because the property is missing; preserving the file.'
+        }
+        $insertAt = -1
+        $insertIndent = ''
+        $anchors = [Collections.Generic.List[int]]::new()
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].Core -cmatch '^\s*#\s*Minimap font scaling\b.*$') { $anchors.Add($i) }
+        }
+        if ($anchors.Count -eq 1) {
+            $insertAt = $anchors[0] + 1
+            while ($insertAt -lt $lines.Count -and ($lines[$insertAt].Core -match '^\s*(?:#.*)?$')) { $insertAt++ }
+            if ($insertAt -lt $lines.Count -and $lines[$insertAt].Core -match '^(?<indent>\s*)') { $insertIndent = $Matches.indent }
+        } elseif ($anchors.Count -gt 1) {
+            throw 'SNBT Minimap font scaling insertion anchor is ambiguous; preserving the file.'
+        } else {
+            $fallbackAnchors = [Collections.Generic.List[int]]::new()
+            for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Core -cmatch '^\s*info_hidden\s*:') { $fallbackAnchors.Add($i) } }
+            if ($fallbackAnchors.Count -ne 1) { throw 'SNBT font_scale is missing and no unique FTB Chunks insertion anchor exists; preserving the file.' }
+            $insertAt = $fallbackAnchors[0]
+            if ($lines[$insertAt].Core -match '^(?<indent>\s*)') { $insertIndent = $Matches.indent }
+        }
+        $newline = "`r`n"
+        foreach ($candidateLine in $lines) { if ($candidateLine.Eol) { $newline = $candidateLine.Eol; break } }
+        if ($insertAt -lt 0 -or $insertAt -gt $lines.Count) { throw 'SNBT font_scale insertion point is invalid.' }
+        $lines.Insert($insertAt, [pscustomobject]@{ Core = $insertIndent + 'font_scale: ' + $newValue; Eol = $newline })
+    }
+    $builder = New-Object Text.StringBuilder
+    foreach ($line in $lines) { [void]$builder.Append($line.Core); [void]$builder.Append($line.Eol) }
+    return $builder.ToString()
 }
 
 function ConvertFrom-KxJsonPointer([string]$Pointer) {
@@ -803,8 +899,8 @@ function Assert-KxContentEntry([object]$Entry, [string]$Component) {
     if ($mode -ceq 'merge') {
         $allowed = @('path', 'mode', 'format', 'operations')
         if ($Entry.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowed }) { throw "Unexpected field in merge entry for $path." }
-        if ([string]$Entry.format -cnotin @('json', 'toml') -or $Component -cne 'config') { throw "Merge is limited to JSON/TOML config files: $path." }
-        if (([string]$Entry.format -ceq 'json' -and $path -cnotmatch '\.json$') -or ([string]$Entry.format -ceq 'toml' -and $path -cnotmatch '\.toml$')) { throw "Merge format does not match target extension: $path." }
+        if ([string]$Entry.format -cnotin @('json', 'toml', 'snbt') -or $Component -cne 'config') { throw "Merge is limited to JSON, TOML, or selective SNBT config files: $path." }
+        if (([string]$Entry.format -ceq 'json' -and $path -cnotmatch '\.json$') -or ([string]$Entry.format -ceq 'toml' -and $path -cnotmatch '\.toml$') -or ([string]$Entry.format -ceq 'snbt' -and $path -cnotmatch '\.snbt$')) { throw "Merge format does not match target extension: $path." }
         $operations = @($Entry.operations)
         if ($operations.Count -lt 1 -or $operations.Count -gt 256) { throw "Merge operation count is invalid for $path." }
         foreach ($operation in $operations) {
@@ -813,6 +909,11 @@ function Assert-KxContentEntry([object]$Entry, [string]$Component) {
                 if ($operation.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowedOperation }) { throw "Unknown TOML operation field for $path." }
                 if ([string]$operation.op -cne 'set' -or !$operation.PSObject.Properties['value'] -or !$operation.PSObject.Properties['section'] -or [string]$operation.key -cnotmatch '^[A-Za-z0-9_-]+$') { throw "Malformed TOML operation for $path." }
                 if ($operation.PSObject.Properties['section'] -and [string]$operation.section -cmatch '[\r\n\[\]]') { throw "Malformed TOML section for $path." }
+            } elseif ([string]$Entry.format -ceq 'snbt') {
+                if ($path -cne 'config/ftbchunks-client.snbt') { throw "SNBT selective merge is reserved exclusively for FTB Chunks client configuration: $path." }
+                $allowedOperation = @('op', 'key', 'value', 'expected', 'onMismatch')
+                if ($operation.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowedOperation }) { throw "Unknown SNBT operation field for $path." }
+                if ([string]$operation.op -cne 'set' -or [string]$operation.key -cne 'font_scale' -or !$operation.PSObject.Properties['value'] -or [string]$operation.value -cnotmatch '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD]$') { throw "Malformed SNBT font_scale operation for $path." }
             } else {
                 $allowedOperation = @('op', 'path', 'value', 'expected', 'onMismatch')
                 if ($operation.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowedOperation }) { throw "Unknown JSON operation field for $path." }
@@ -1052,6 +1153,7 @@ function Invoke-KxCraftContentManifest([string]$MinecraftDirectory, [object]$Man
                 else {
                     $text = Get-KxContentStrictUtf8 ([IO.File]::ReadAllBytes($target))
                     if ([string]$entry.format -ceq 'toml') { $merged = Invoke-KxTomlContentMerge $text @($entry.operations) }
+                    elseif ([string]$entry.format -ceq 'snbt') { $merged = Invoke-KxSnbtContentMerge $text @($entry.operations) }
                     else { $merged = Invoke-KxJsonContentMerge $text @($entry.operations) }
                     $desiredBytes = (New-Object Text.UTF8Encoding($false)).GetBytes($merged)
                     $targetHash = Get-KxContentSha256Bytes $desiredBytes
@@ -1153,7 +1255,7 @@ function Clear-KxContentStaging([string]$MinecraftDirectory) {
     }
 }
 
-function Invoke-KxCraftSelectiveContentUpdateCore([string]$MinecraftDirectory, [string]$ManifestUrl, [string]$TrustedPublicKeyCspBase64, [switch]$UseAuthenticatedOfflineState) {
+function Invoke-KxCraftSelectiveContentUpdateCore([string]$MinecraftDirectory, [string]$ManifestUrl, [string]$TrustedPublicKeyCspBase64) {
     $root = [IO.Path]::GetFullPath($MinecraftDirectory)
     $privateDirectory = Ensure-KxContentPrivateDirectory $root '.kxcraft-content'
     $pendingPath = Get-KxContentTargetPath $root '.kxcraft-content/pending.json' 'config' -Internal
@@ -1168,25 +1270,8 @@ function Invoke-KxCraftSelectiveContentUpdateCore([string]$MinecraftDirectory, [
     $signatureUri = [Uri]($ManifestUrl -replace 'manifest\.json$', 'manifest.sig')
     $manifestBytes = $null
     $signatureBytes = $null
-    if ($UseAuthenticatedOfflineState) {
-        $cached = Get-KxAuthenticatedManifestCache $root $TrustedPublicKeyCspBase64
-        $null = Invoke-KxCraftContentManifest $root $cached.Manifest $cached.ManifestSha256 $cached.ManifestBytes $cached.SignatureBytes
-        Write-KxContentLog $root ("CACHE-FALLBACK sequence=$($cached.Manifest.sequence) reason=bootstrap-authenticated-offline-mode")
-        Write-Output ("KxCraft selective content used the previously authenticated manifest at sequence $($cached.Manifest.sequence); network checks were unavailable.")
-        return
-    }
-    try {
-        $manifestBytes = Get-KxContentHttpsBytes $manifestUri 1048576 'Selective-content manifest'
-        $signatureBytes = Get-KxContentHttpsBytes $signatureUri 16384 'Selective-content signature'
-    } catch {
-        if (!(Test-KxContentTransientTransportError $_)) { throw }
-        if (Test-KxDeferContentWithoutPriorCache $root 'manifest' $_.Exception.Message) { return }
-        $cached = Get-KxAuthenticatedManifestCache $root $TrustedPublicKeyCspBase64
-        $null = Invoke-KxCraftContentManifest $root $cached.Manifest $cached.ManifestSha256 $cached.ManifestBytes $cached.SignatureBytes
-        Write-KxContentLog $root ("CACHE-FALLBACK sequence=$($cached.Manifest.sequence) reason=temporary-manifest-connectivity-failure")
-        Write-Output ("KxCraft selective content used the previously authenticated manifest at sequence $($cached.Manifest.sequence); no new files were applied.")
-        return
-    }
+    $manifestBytes = Get-KxContentHttpsBytes $manifestUri 1048576 'Selective-content manifest'
+    $signatureBytes = Get-KxContentHttpsBytes $signatureUri 16384 'Selective-content signature'
     if (!(Test-KxContentManifestSignature $manifestBytes $signatureBytes $TrustedPublicKeyCspBase64)) { throw 'Selective-content manifest signature is invalid; no content files were changed.' }
     $manifestSha = Get-KxContentSha256Bytes $manifestBytes
     $manifestText = Get-KxContentStrictUtf8 $manifestBytes
@@ -1195,26 +1280,15 @@ function Invoke-KxCraftSelectiveContentUpdateCore([string]$MinecraftDirectory, [
         $manifest = ConvertFrom-Json -InputObject $manifestText -ErrorAction Stop
     }
     catch { throw "Signed selective-content manifest is invalid JSON: $($_.Exception.Message)" }
-    try {
-        Invoke-KxCraftContentManifest $root $manifest $manifestSha $manifestBytes $signatureBytes
-    } catch {
-        if (!(Test-KxContentTransientTransportError $_)) { throw }
-        $transferFailure = $_
-        Clear-KxContentStaging $root
-        if (Test-KxDeferContentWithoutPriorCache $root 'payload' $transferFailure.Exception.Message) { return }
-        $cached = Get-KxAuthenticatedManifestCache $root $TrustedPublicKeyCspBase64
-        $null = Invoke-KxCraftContentManifest $root $cached.Manifest $cached.ManifestSha256 $cached.ManifestBytes $cached.SignatureBytes
-        Write-KxContentLog $root ("CACHE-FALLBACK sequence=$($cached.Manifest.sequence) reason=temporary-payload-connectivity-failure")
-        Write-Output ("KxCraft selective content deferred a newly signed update because a payload was temporarily unreachable; using authenticated sequence $($cached.Manifest.sequence).")
-    }
+    Invoke-KxCraftContentManifest $root $manifest $manifestSha $manifestBytes $signatureBytes
 }
 
-function Invoke-KxCraftSelectiveContentUpdate([string]$MinecraftDirectory, [string]$ManifestUrl, [string]$TrustedPublicKeyCspBase64, [switch]$UseAuthenticatedOfflineState) {
+function Invoke-KxCraftSelectiveContentUpdate([string]$MinecraftDirectory, [string]$ManifestUrl, [string]$TrustedPublicKeyCspBase64) {
     $root = [IO.Path]::GetFullPath($MinecraftDirectory)
     $lock = $null
     try {
         $lock = Enter-KxContentUpdateLock $root
-        Invoke-KxCraftSelectiveContentUpdateCore $root $ManifestUrl $TrustedPublicKeyCspBase64 -UseAuthenticatedOfflineState:$UseAuthenticatedOfflineState
+        Invoke-KxCraftSelectiveContentUpdateCore $root $ManifestUrl $TrustedPublicKeyCspBase64
     } catch {
         Write-KxContentFailureLogBestEffort $root $_
         throw
