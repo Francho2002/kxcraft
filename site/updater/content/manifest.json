@@ -1,19 +1,31 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "sequence": 2,
+  "sequence": 3,
   "components": {
     "config": {
-      "revision": "r1",
+      "revision": "r2",
       "entries": [
         {
           "path": "config/slate/chat.json",
           "mode": "merge",
           "format": "json",
           "operations": [
-            { "op": "set", "path": "/density", "value": "COMPACT" },
-            { "op": "set", "path": "/restoreHistory", "value": true },
-            { "op": "set", "path": "/historySize", "value": 200 }
+            {
+              "op": "set",
+              "path": "/density",
+              "value": "COMPACT"
+            },
+            {
+              "op": "set",
+              "path": "/restoreHistory",
+              "value": true
+            },
+            {
+              "op": "set",
+              "path": "/historySize",
+              "value": 200
+            }
           ]
         },
         {
@@ -21,9 +33,21 @@
           "mode": "merge",
           "format": "json",
           "operations": [
-            { "op": "set", "path": "/skin", "value": "VANILLA" },
-            { "op": "set", "path": "/layout", "value": "VANILLA" },
-            { "op": "set", "path": "/customLayout", "value": false }
+            {
+              "op": "set",
+              "path": "/skin",
+              "value": "VANILLA"
+            },
+            {
+              "op": "set",
+              "path": "/layout",
+              "value": "VANILLA"
+            },
+            {
+              "op": "set",
+              "path": "/customLayout",
+              "value": false
+            }
           ]
         },
         {
@@ -31,12 +55,42 @@
           "mode": "merge",
           "format": "toml",
           "operations": [
-            { "op": "set", "section": "client.advanced.autoUpdater", "key": "enableAutoUpdater", "value": false },
-            { "op": "set", "section": "client.advanced.autoUpdater", "key": "enableSilentUpdates", "value": false },
-            { "op": "set", "section": "common.logging.warning", "key": "showExplicitGcDisabledWarning", "value": false },
-            { "op": "set", "section": "common.logging.warning", "key": "showUpdateQueueOverloadedChatWarning", "value": false },
-            { "op": "set", "section": "common.logging.warning", "key": "showHighVanillaRenderDistanceWarning", "value": false },
-            { "op": "set", "section": "common.logging.warning", "key": "showGarbageCollectorWarning", "value": false }
+            {
+              "op": "set",
+              "section": "client.advanced.autoUpdater",
+              "key": "enableAutoUpdater",
+              "value": false
+            },
+            {
+              "op": "set",
+              "section": "client.advanced.autoUpdater",
+              "key": "enableSilentUpdates",
+              "value": false
+            },
+            {
+              "op": "set",
+              "section": "common.logging.warning",
+              "key": "showExplicitGcDisabledWarning",
+              "value": false
+            },
+            {
+              "op": "set",
+              "section": "common.logging.warning",
+              "key": "showUpdateQueueOverloadedChatWarning",
+              "value": false
+            },
+            {
+              "op": "set",
+              "section": "common.logging.warning",
+              "key": "showHighVanillaRenderDistanceWarning",
+              "value": false
+            },
+            {
+              "op": "set",
+              "section": "common.logging.warning",
+              "key": "showGarbageCollectorWarning",
+              "value": false
+            }
           ]
         },
         {
@@ -44,8 +98,16 @@
           "mode": "merge",
           "format": "json",
           "operations": [
-            { "op": "set", "path": "/overlay/overlayAnchorX", "value": 0.0 },
-            { "op": "set", "path": "/overlay/overlayPosX", "value": 0.01 }
+            {
+              "op": "set",
+              "path": "/overlay/overlayAnchorX",
+              "value": 0.0
+            },
+            {
+              "op": "set",
+              "path": "/overlay/overlayPosX",
+              "value": 0.01
+            }
           ]
         },
         {
@@ -53,7 +115,12 @@
           "mode": "merge",
           "format": "toml",
           "operations": [
-            { "op": "set", "section": "", "key": "showLoginMessage", "value": false }
+            {
+              "op": "set",
+              "section": "",
+              "key": "showLoginMessage",
+              "value": false
+            }
           ]
         },
         {
@@ -61,7 +128,11 @@
           "mode": "merge",
           "format": "json",
           "operations": [
-            { "op": "set", "path": "/hideWarningToast", "value": true }
+            {
+              "op": "set",
+              "path": "/hideWarningToast",
+              "value": true
+            }
           ]
         },
         {
@@ -69,7 +140,12 @@
           "mode": "merge",
           "format": "toml",
           "operations": [
-            { "op": "set", "section": "wave_gate", "key": "ffmpeg_enabled", "value": false }
+            {
+              "op": "set",
+              "section": "wave_gate",
+              "key": "ffmpeg_enabled",
+              "value": false
+            }
           ]
         },
         {
@@ -77,7 +153,12 @@
           "mode": "merge",
           "format": "toml",
           "operations": [
-            { "op": "set", "section": "", "key": "dependencyWelcomeScreen", "value": false }
+            {
+              "op": "set",
+              "section": "",
+              "key": "dependencyWelcomeScreen",
+              "value": false
+            }
           ]
         },
         {
@@ -85,7 +166,12 @@
           "mode": "merge",
           "format": "toml",
           "operations": [
-            { "op": "set", "section": "", "key": "announceUpdates", "value": false }
+            {
+              "op": "set",
+              "section": "",
+              "key": "announceUpdates",
+              "value": false
+            }
           ]
         },
         {
@@ -93,7 +179,12 @@
           "mode": "merge",
           "format": "toml",
           "operations": [
-            { "op": "set", "section": "", "key": "configSchemaVersion", "value": 5 }
+            {
+              "op": "set",
+              "section": "",
+              "key": "configSchemaVersion",
+              "value": 5
+            }
           ]
         },
         {
@@ -101,7 +192,24 @@
           "mode": "merge",
           "format": "toml",
           "operations": [
-            { "op": "set", "section": "", "key": "hasShownWorldBorderWarning", "value": true }
+            {
+              "op": "set",
+              "section": "",
+              "key": "hasShownWorldBorderWarning",
+              "value": true
+            }
+          ]
+        },
+        {
+          "path": "config/ftbchunks-client.snbt",
+          "mode": "merge",
+          "format": "snbt",
+          "operations": [
+            {
+              "op": "set",
+              "key": "font_scale",
+              "value": "0.75d"
+            }
           ]
         }
       ]

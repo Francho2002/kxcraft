@@ -78,6 +78,8 @@ function Assert-AllowedPackPath([string]$Relative, [string]$Channel) {
     $subPath = $Relative -replace $prefix, ''
     if ($subPath -match '^(pack\.toml|index\.toml|release\.json)$') { return }
     if ($subPath -match '^mods/[^/]+\.jar\.pw\.toml$') { return }
+    if ($subPath -match '^shaderpacks/[^/]+\.zip\.pw\.toml$') { return }
+    if ($subPath -ceq 'config/kxcraft-official-shader.txt') { return }
     if ($subPath -match '^(config|defaultconfigs)/[^/]+\.toml$') { return }
     if ($subPath -cin @(
         'config/almostunified/duplicates.json',
@@ -159,6 +161,8 @@ function Test-PackChannel([string]$Channel, [hashtable]$ExpectedFiles) {
     $seenJars = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $providers = @{ github = 0; modrinth = 0; curseforge = 0 }
     $modCount = 0
+    $shaderCount = 0
+    $shaderFilenames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $entries = Get-TomlBlocks $indexText
     Assert ($entries.Count -gt 0) "index.toml has no entries in $Channel."
 
@@ -181,20 +185,48 @@ function Test-PackChannel([string]$Channel, [hashtable]$ExpectedFiles) {
             Assert ($relative -notmatch '^mods/') "Non-metafile mod download is forbidden in $Channel`: $relative"
             continue
         }
-        Assert ($relative -match '^mods/[^/]+\.jar\.pw\.toml$') "Unexpected metafile path in $Channel`: $relative"
         $metaText = [IO.File]::ReadAllText($entryPath)
-        Assert ((Get-TomlString $metaText 'side') -ceq 'client') "Non-client Packwiz entry in $Channel`: $relative"
         Assert (!(($metaText -match '(?im)^\[update\]\s*$'))) "Marketplace update block is forbidden in $Channel`: $relative"
-        Assert ((Get-TomlString $metaText 'hash-format') -ceq 'sha256') "JAR hash format is not SHA-256 in $Channel`: $relative"
-        Assert ((Get-TomlString $metaText 'hash') -match '^[0-9a-f]{64}$') "Malformed JAR SHA-256 in $Channel`: $relative"
-        $filename = Get-TomlString $metaText 'filename'
-        Assert ($filename -match '^[^<>:"/\\|?*]+\.jar$') "Unsafe JAR filename in $Channel`: $relative"
-        Assert ($relative -ceq "mods/$filename.pw.toml") "Metafile filename/path mismatch in $Channel`: $relative"
-        Assert ($seenJars.Add($filename)) "Duplicate managed JAR filename in $Channel`: $filename"
-        $provider = Get-Provider (Get-TomlString $metaText 'url') $relative
-        $providers[$provider]++
-        $modCount++
+        if ($relative -match '^mods/[^/]+\.jar\.pw\.toml$') {
+            Assert ((Get-TomlString $metaText 'side') -ceq 'client') "Non-client Packwiz entry in $Channel`: $relative"
+            Assert ((Get-TomlString $metaText 'hash-format') -ceq 'sha256') "JAR hash format is not SHA-256 in $Channel`: $relative"
+            Assert ((Get-TomlString $metaText 'hash') -match '^[0-9a-f]{64}$') "Malformed JAR SHA-256 in $Channel`: $relative"
+            $filename = Get-TomlString $metaText 'filename'
+            Assert ($filename -match '^[^<>:"/\\|?*]+\.jar$') "Unsafe JAR filename in $Channel`: $relative"
+            Assert ($relative -ceq "mods/$filename.pw.toml") "Metafile filename/path mismatch in $Channel`: $relative"
+            Assert ($seenJars.Add($filename)) "Duplicate managed JAR filename in $Channel`: $filename"
+            $provider = Get-Provider (Get-TomlString $metaText 'url') $relative
+            $providers[$provider]++
+            $modCount++
+        } elseif ($relative -match '^shaderpacks/[^/]+\.zip\.pw\.toml$') {
+            Assert ((Get-TomlString $metaText 'side') -ceq 'client') "Non-client shader Packwiz entry in $Channel`: $relative"
+            Assert ((Get-TomlString $metaText 'hash-format') -ceq 'sha256') "Shader hash format is not SHA-256 in $Channel`: $relative"
+            Assert ((Get-TomlString $metaText 'hash') -match '^[0-9a-f]{64}$') "Malformed shader SHA-256 in $Channel`: $relative"
+            $filename = Get-TomlString $metaText 'filename'
+            Assert ($filename -match '^[^<>:"/\\|?*]+\.zip$') "Unsafe shader filename in $Channel`: $relative"
+            Assert ($relative -ceq "shaderpacks/$filename.pw.toml") "Shader metafile filename/path mismatch in $Channel`: $relative"
+            $shaderUri = $null
+            $shaderUrl = Get-TomlString $metaText 'url'
+            Assert ([Uri]::TryCreate($shaderUrl,[UriKind]::Absolute,[ref]$shaderUri) -and $shaderUri.Scheme -ceq 'https' -and $shaderUri.IsDefaultPort -and $shaderUri.Host -ceq 'cdn.modrinth.com' -and !$shaderUri.UserInfo -and !$shaderUri.Query -and !$shaderUri.Fragment) "Shader URL must be clean, version-pinned HTTPS from Modrinth CDN in $Channel`: $relative"
+            $shaderPath = [Uri]::UnescapeDataString($shaderUri.AbsolutePath)
+            Assert ($shaderPath -match ('^/data/[A-Za-z0-9_-]+/versions/[A-Za-z0-9_-]+/' + [regex]::Escape($filename) + '$')) "Shader URL is not pinned to the exact filename and Modrinth version in $Channel`: $relative"
+            Assert ($shaderFilenames.Add($filename)) "Duplicate managed shader filename in $Channel`: $filename"
+            $shaderCount++
+        } else {
+            throw "Unexpected metafile path in $Channel`: $relative"
+        }
     }
+
+    $shaderMarkerPath = Join-Path $packRoot 'config\kxcraft-official-shader.txt'
+    if ($shaderCount -gt 0) {
+        Assert ($shaderCount -eq 1) "Exactly one official shader is permitted in $Channel."
+        Assert ($seen.Contains('config/kxcraft-official-shader.txt')) "Official shader marker is missing from the Packwiz index in $Channel."
+        $shaderMarker = [IO.File]::ReadAllText($shaderMarkerPath).Trim()
+        Assert ($shaderFilenames.Contains($shaderMarker)) "Official shader marker does not name the sole managed shader in $Channel."
+    } else {
+        Assert (!$seen.Contains('config/kxcraft-official-shader.txt')) "Official shader marker exists without a managed shader in $Channel."
+    }
+    if ($null -ne $gate.PSObject.Properties['shaderCount']) { Assert ([int]$gate.shaderCount -eq $shaderCount) "Release gate shaderCount mismatch in $Channel." }
 
     Assert ([int]$gate.modCount -eq $modCount) "Release gate modCount mismatch in $Channel."
     if ($null -ne $gate.PSObject.Properties['indexEntryCount']) { Assert ([int]$gate.indexEntryCount -eq $entries.Count) "Release gate indexEntryCount mismatch in $Channel." }
@@ -203,7 +235,7 @@ function Test-PackChannel([string]$Channel, [hashtable]$ExpectedFiles) {
 
     $unindexed = @(Get-ChildItem -LiteralPath $packRoot -Recurse -File | ForEach-Object { Get-RelativeFile $packRoot $_.FullName } | Where-Object { $_ -notin @('pack.toml','index.toml','release.json') -and !$seen.Contains($_) })
     Assert ($unindexed.Count -eq 0) "Unindexed file(s) in Packwiz channel $Channel`: $($unindexed -join ', ')"
-    return [pscustomobject]@{ Name=$Channel; Version=$packVersion; Mods=$modCount; Entries=$entries.Count; Providers=$providers; Gate=$gate }
+    return [pscustomobject]@{ Name=$Channel; Version=$packVersion; Mods=$modCount; Shaders=$shaderCount; Entries=$entries.Count; Providers=$providers; Gate=$gate }
 }
 
 Assert (Test-Path -LiteralPath $root -PathType Container) 'Pages site root is missing.'
@@ -346,4 +378,4 @@ $expectedReleaseUrl = [string]$kxcraft.Gate.packageUrl
 Assert ($expectedReleaseUrl -cin $expectedReleaseUrls -and [regex]::Matches($sourcePackagePanel,$visibleImportUrl).Count -eq 1 -and [regex]::Matches($sourcePackagePanel,$copyButton).Count -eq 1 -and $sourcePackagePanel -notmatch '(?is)<a\b[^>]*href="[^"]*KxCraft\.zip') 'The KxCraft package panel in source HTML must expose the latest ZIP import URL and a copy button while release.json pins its immutable asset.'
 $sourceHashes = [regex]::Matches($sourcePackagePanel,'(?is)<code\b(?=[^>]*\bdata-kx-package-sha256\b)[^>]*>(?<sha>[0-9a-f]{64})</code>')
 Assert ($sourceHashes.Count -eq 1 -and $sourceHashes[0].Groups['sha'].Value.ToLowerInvariant() -ceq [string]$kxcraft.Gate.packageSha256) 'The public HTML source SHA-256 must match the KxCraft.zip release gate.'
-Write-Output ("PASS: Pages allowlist; one permanent KxCraft channel=$($kxcraft.Version)/$($kxcraft.Mods); index entries=$($kxcraft.Entries); RSA signature, immutable Updater pin, exclusive KxCraft URL, latest ZIP import URL/copy button, retired-channel exclusion and SHA-256 checks passed.")
+Write-Output ("PASS: Pages allowlist; one permanent KxCraft channel=$($kxcraft.Version)/$($kxcraft.Mods); client shaders=$($kxcraft.Shaders); index entries=$($kxcraft.Entries); RSA signature, immutable Updater pin, exclusive KxCraft URL, latest ZIP import URL/copy button, retired-channel exclusion and SHA-256 checks passed.")

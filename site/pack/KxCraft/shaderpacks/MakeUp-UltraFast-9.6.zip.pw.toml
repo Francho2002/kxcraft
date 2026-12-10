@@ -1,0 +1,8 @@
+name = "MakeUp Ultra Fast 9.6"
+filename = "MakeUp-UltraFast-9.6.zip"
+side = "client"
+
+[download]
+url = "https://cdn.modrinth.com/data/izsIPI7a/versions/t4YRxQug/MakeUp-UltraFast-9.6.zip"
+hash-format = "sha256"
+hash = "71319ea5d0ad114143ef1c334890e315dbf1eeb2318d6bc35f3e5021fb3c8ba8"

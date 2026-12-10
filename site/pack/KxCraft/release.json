@@ -3,10 +3,10 @@
   "state": "PUBLISHED",
   "releaseVersion": "1.0.24",
   "packTomlUrl": "https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml",
-  "packTomlSha256": "7a3349ad78f43ae05d494bbaed9ca9d0251d61fff29669433d9343466a27a6b7",
-  "packwizSha256": "901265282de826d3965ee06671368d3f70fa8aaf38cd50e4e2d92084aa3b8f88",
+  "packTomlSha256": "b0d61bc286bd257693427728159584a1c96db08626ea4d7875beb5e96df75cc3",
+  "packwizSha256": "f6c2fd9693bd151f6d2bea5551fbcc6569d9e7c4a927eaf6eb29acc53ff6e46f",
   "modCount": 229,
-  "indexEntryCount": 229,
+  "indexEntryCount": 231,
   "downloadableGitHubModCount": 23,
   "downloadableModrinthModCount": 158,
   "downloadableCurseForgeModCount": 48,
@@ -21,5 +21,6 @@
   "packageLength": 510664955,
   "packageSha256": "aa124b24a4c7e23bbd4bf7af94913e94a63371ab89a894f30325f37fbb0d56ce",
   "functionalValidation": "NOT_TESTED_OWNER_WILL_VALIDATE_AFTER_PUBLICATION",
-  "serverDelivery": "STAGED_NOT_APPLIED_TO_ACTIVE_SERVER"
+  "serverDelivery": "STAGED_NOT_APPLIED_TO_ACTIVE_SERVER",
+  "shaderCount": 1
 }

@@ -1144,3 +1144,14 @@ metafile = true
 file = "mods/NoChatReports-NEOFORGE-1.21.1-v2.9.1.jar.pw.toml"
 hash = "f6700873aba7a3ed1599c86226aa2af21449a38988455ae488e46fb065adaa04"
 metafile = true
+
+[[files]]
+file = "shaderpacks/MakeUp-UltraFast-9.6.zip.pw.toml"
+hash-format = "sha256"
+hash = "5582f1c13b4ad2dd4762c08c9c0b3fc2f69e3ef45894b9b328dc5611161d2e83"
+metafile = true
+
+[[files]]
+file = "config/kxcraft-official-shader.txt"
+hash-format = "sha256"
+hash = "9ebbd2e4fcc168ab5cefa9137e88c39f233800b70de6165c9dce40a8ba2c8927"

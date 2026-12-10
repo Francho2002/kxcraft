@@ -77,9 +77,11 @@ $indexHashMatch = [regex]::Match($packText,'(?ms)^\[index\]\s+file\s*=\s*"index\
 $indexText = [IO.File]::ReadAllText($indexPath)
 $indexEntryCount = [regex]::Matches($indexText,'(?m)^\[\[files\]\]\s*$').Count
 $indexBlocks = @([regex]::Split($indexText,'(?m)^\[\[files\]\]\s*$') | Select-Object -Skip 1)
-$indexedModCount = @($indexBlocks | Where-Object { $_ -match '(?m)^metafile\s*=\s*true\s*$' }).Count
+$indexedModCount = @($indexBlocks | Where-Object { $_ -match '(?m)^metafile\s*=\s*true\s*$' -and $_ -match '(?m)^file\s*=\s*"mods/[^"/]+\.jar\.pw\.toml"\s*$' }).Count
+$indexedShaderCount = @($indexBlocks | Where-Object { $_ -match '(?m)^metafile\s*=\s*true\s*$' -and $_ -match '(?m)^file\s*=\s*"shaderpacks/[^"/]+\.zip\.pw\.toml"\s*$' }).Count
 if (!$indexHashMatch.Success -or $indexHashMatch.Groups[1].Value -cne $indexHash -or
-    $indexEntryCount -ne [int]$packGate.indexEntryCount -or $indexedModCount -ne [int]$packGate.modCount) {
+    $indexEntryCount -ne [int]$packGate.indexEntryCount -or $indexedModCount -ne [int]$packGate.modCount -or
+    ($null -ne $packGate.PSObject.Properties['shaderCount'] -and $indexedShaderCount -ne [int]$packGate.shaderCount)) {
     throw 'Packwiz index SHA-256, total entry count, or client-mod count does not match release.json.'
 }
 if ($packGate.schemaVersion -ne 1 -or [string]$packGate.state -cne 'PUBLISHED' -or [string]$packGate.releaseVersion -notmatch '^\d+\.\d+\.\d+$' -or
