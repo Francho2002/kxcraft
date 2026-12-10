@@ -6,7 +6,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$script:BootstrapVersion = '1.0.0'
+$script:BootstrapVersion = '1.0.1'
 $script:ManifestUrl = 'https://francho2002.github.io/kxcraft/updater/manifest.json'
 $script:PackTomlUrl = 'https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml'
 $script:MigrationManifestSha256 = '227a68ff1abf61ae628f218a4c3687343035f949c72243fc94102ed57f4bb518'
@@ -53,30 +53,57 @@ function Assert-KxBootstrapHttps([Uri]$Uri, [string]$Kind) {
     }
 }
 
-function Get-KxHttpsBytes([Uri]$Uri, [int]$MaximumBytes, [string]$Kind) {
+function Get-KxHttpsBytes([Uri]$Uri, [int]$MaximumBytes, [string]$Kind, [Diagnostics.Stopwatch]$Timer, [switch]$AllowUpdateDownload) {
+    $requestTimer = [Diagnostics.Stopwatch]::StartNew()
     Assert-KxBootstrapHttps $Uri $Kind
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $request = [Net.HttpWebRequest]::Create($Uri)
-    $request.Method = 'GET'
-    $request.AllowAutoRedirect = $false
-    $request.Timeout = 30000
-    $request.ReadWriteTimeout = 30000
-    $request.UserAgent = 'KxCraft-Bootstrap/' + $script:BootstrapVersion
+    $budgetLimit = if ($AllowUpdateDownload) { 15000 } else { 5000 }
     $response = $null
     $stream = $null
     $memory = New-Object IO.MemoryStream
     try {
+        $remaining = [int][Math]::Floor(($budgetLimit - $Timer.Elapsed.TotalMilliseconds))
+        if ($remaining -le 0) { throw [Net.WebException]::new('Global Bootstrap network budget expired.', [Net.WebExceptionStatus]::Timeout) }
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $request = [Net.HttpWebRequest]::Create($Uri)
+        $request.Method = 'GET'
+        $request.AllowAutoRedirect = $false
+        $request.Timeout = [Math]::Min($budgetLimit,$remaining)
+        $request.ReadWriteTimeout = [Math]::Min($budgetLimit,$remaining)
+        $request.UserAgent = 'KxCraft-Bootstrap/' + $script:BootstrapVersion
+        $script:BootstrapHttpRequestCount++
         $response = $request.GetResponse()
-        if ([int]$response.StatusCode -ne 200) { throw ($Kind + ' returned HTTP ' + [int]$response.StatusCode + '.') }
+        if ([int]$response.StatusCode -ne 200) {
+            $status = [int]$response.StatusCode
+            throw [Net.WebException]::new(($Kind + ' returned HTTP ' + $status + '.'),$null,[Net.WebExceptionStatus]::ProtocolError,$response)
+        }
         if ($response.ContentLength -gt $MaximumBytes) { throw ($Kind + ' exceeds the permitted size.') }
         $stream = $response.GetResponseStream()
         $buffer = New-Object byte[] 32768
-        while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+        while ($true) {
+            $remaining = [int][Math]::Floor(($budgetLimit - $Timer.Elapsed.TotalMilliseconds))
+            if ($remaining -le 0) { throw [Net.WebException]::new('Global Bootstrap network budget expired while reading a response.', [Net.WebExceptionStatus]::Timeout) }
+            # HttpWebRequest.ReadWriteTimeout bounds each underlying read. The response
+            # stream setter is unsupported by some .NET 7+ streams.
+            $read = $stream.Read($buffer, 0, $buffer.Length)
+            if ($read -le 0) { break }
             if (($memory.Length + $read) -gt $MaximumBytes) { throw ($Kind + ' exceeds the permitted size.') }
             $memory.Write($buffer, 0, $read)
+            $script:BootstrapHttpBytes += [long]$read
         }
-        return ,$memory.ToArray()
+        $result = $memory.ToArray()
+        return ,$result
+    } catch {
+        $cause = $_.Exception
+        if (Test-KxBootstrapTransientTransportError $cause) {
+            $requestTimer.Stop()
+            $wrapped = [InvalidOperationException]::new(("Temporary Bootstrap transport failure: phase={0}; url={1}; durationMs={2}; cause={3}" -f $Kind,$Uri.AbsoluteUri,[Math]::Round($requestTimer.Elapsed.TotalMilliseconds,3),$cause.Message),$cause)
+            $wrapped.Data['KxBootstrapTransientTransport'] = $true
+            throw $wrapped
+        }
+        throw
     } finally {
+        $requestTimer.Stop()
+        $script:BootstrapHttpWaitMilliseconds += $requestTimer.Elapsed.TotalMilliseconds
         if ($stream) { $stream.Dispose() }
         if ($response) { $response.Dispose() }
         $memory.Dispose()
@@ -217,76 +244,266 @@ function ConvertTo-KxProcessArgument([string]$Value) {
     return '"' + $escaped + '"'
 }
 
+function Test-KxBootstrapTransientTransportError([Exception]$Exception) {
+    $pending = New-Object 'System.Collections.Generic.Stack[System.Exception]'
+    if ($Exception) { $pending.Push($Exception) }
+    $seen = 0
+    $transient = $false
+    $permanent = $false
+    while ($pending.Count -gt 0 -and $seen -lt 48) {
+        $current = $pending.Pop(); $seen++
+        if ($current.InnerException) { $pending.Push($current.InnerException) }
+        if ($current -is [AggregateException]) { foreach($inner in $current.InnerExceptions){ if($inner){$pending.Push($inner)} } }
+        if ($current -is [Security.Authentication.AuthenticationException] -or $current -is [Security.Cryptography.CryptographicException]) { return $false }
+        if ($current -is [Net.WebException]) {
+            if ($current.Status.ToString() -in @('TrustFailure','SecureChannelFailure')) { return $false }
+            if ($current.Response -is [Net.HttpWebResponse]) {
+                $status = [int]$current.Response.StatusCode
+                if ($status -in @(408,425,429,500,502,503,504)) { $transient = $true } else { $permanent = $true }
+                continue
+            }
+            if ($current.Status.ToString() -in @('NameResolutionFailure','ConnectFailure','ConnectionClosed','KeepAliveFailure','ReceiveFailure','SendFailure','Timeout','RequestCanceled','ConnectionLimit','PipelineFailure','ProxyFailure','ProxyNameResolutionFailure','Truncated')) { $transient = $true }
+            else { $permanent = $true }
+            continue
+        }
+        if ($current -is [OperationCanceledException] -or $current -is [TimeoutException]) { $transient = $true; continue }
+        if ($current -is [IO.IOException]) { $transient = $true; continue }
+    }
+    return ($transient -and !$permanent)
+}
+
+function Get-KxUpdaterCacheRoot([string]$MinecraftDirectory) {
+    $root = Join-Path $MinecraftDirectory '.kxcraft\updaters\KxCraft\cache'
+    $cursor = [IO.Path]::GetFullPath($MinecraftDirectory)
+    foreach($segment in @('.kxcraft','updaters','KxCraft','cache')) {
+        $cursor = Join-Path $cursor $segment
+        if (Test-Path -LiteralPath $cursor) {
+            $item = Get-Item -LiteralPath $cursor -Force
+            if (!$item.PSIsContainer -or (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { throw 'Updater manifest cache path contains a non-directory or reparse point.' }
+        } else { [IO.Directory]::CreateDirectory($cursor) | Out-Null }
+    }
+    return $root
+}
+
+function Write-KxManifestCache([string]$MinecraftDirectory, [byte[]]$ManifestBytes, [byte[]]$SignatureBytes, [object]$Release) {
+    $cacheRoot = Get-KxUpdaterCacheRoot $MinecraftDirectory
+    $sequenceName = ([int]$Release.Sequence).ToString([Globalization.CultureInfo]::InvariantCulture)
+    $final = Join-Path $cacheRoot $sequenceName
+    if (Test-Path -LiteralPath $final) {
+        $item = Get-Item -LiteralPath $final -Force
+        if (!$item.PSIsContainer -or (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { throw 'Signed manifest cache sequence path is unsafe.' }
+        $cachedManifest = [IO.File]::ReadAllBytes((Join-Path $final 'manifest.json'))
+        $cachedSignature = [IO.File]::ReadAllBytes((Join-Path $final 'manifest.sig'))
+        if ((Get-KxSha256Bytes $cachedManifest) -cne (Get-KxSha256Bytes $ManifestBytes) -or
+            [Convert]::ToBase64String($cachedSignature) -cne [Convert]::ToBase64String($SignatureBytes)) { throw 'A signed updater sequence is already cached with different bytes.' }
+        return
+    }
+    $stage = Join-Path $cacheRoot ('.stage-' + [Guid]::NewGuid().ToString('N'))
+    [IO.Directory]::CreateDirectory($stage) | Out-Null
+    try {
+        [IO.File]::WriteAllBytes((Join-Path $stage 'manifest.json'),$ManifestBytes)
+        [IO.File]::WriteAllBytes((Join-Path $stage 'manifest.sig'),$SignatureBytes)
+        if (!(Test-KxManifestSignature ([IO.File]::ReadAllBytes((Join-Path $stage 'manifest.json'))) ([IO.File]::ReadAllBytes((Join-Path $stage 'manifest.sig'))))) { throw 'Cached updater manifest did not pass RSA verification.' }
+        [IO.Directory]::Move($stage,$final)
+    } catch {
+        $stageFull = [IO.Path]::GetFullPath($stage)
+        $cacheRootFull = [IO.Path]::GetFullPath($cacheRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+        if ($stageFull.StartsWith($cacheRootFull,[StringComparison]::OrdinalIgnoreCase) -and (Split-Path -Leaf $stageFull) -match '^\.stage-[0-9a-f]{32}$' -and (Test-Path -LiteralPath $stageFull -PathType Container) -and (((Get-Item -LiteralPath $stageFull -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0)) { Remove-Item -LiteralPath $stageFull -Recurse -Force }
+        throw
+    }
+}
+
+function Get-KxCachedRelease([string]$MinecraftDirectory, [object]$OldState) {
+    $cacheRoot = Join-Path $MinecraftDirectory '.kxcraft\updaters\KxCraft\cache'
+    if (!(Test-Path -LiteralPath $cacheRoot -PathType Container)) { throw 'No previously authenticated updater manifest is cached; this Bootstrap cannot start offline yet.' }
+    $directories = @(Get-ChildItem -LiteralPath $cacheRoot -Directory -Force | Where-Object { $_.Name -match '^[1-9][0-9]{0,8}$' } | Sort-Object { [int]$_.Name } -Descending)
+    foreach($directory in $directories) {
+        if (($directory.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+        $manifestPath = Join-Path $directory.FullName 'manifest.json'
+        $signaturePath = Join-Path $directory.FullName 'manifest.sig'
+        if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf) -or !(Test-Path -LiteralPath $signaturePath -PathType Leaf)) { continue }
+        $manifestBytes = [IO.File]::ReadAllBytes($manifestPath)
+        $signatureBytes = [IO.File]::ReadAllBytes($signaturePath)
+        if ($manifestBytes.Length -gt $script:MaximumManifestBytes -or $signatureBytes.Length -gt 16384) { continue }
+        if (!(Test-KxManifestSignature $manifestBytes $signatureBytes)) { throw 'Cached updater manifest signature is invalid; offline fallback is rejected.' }
+        $release = Get-KxChannelManifest $manifestBytes
+        if ($release.Sequence -ne [int]$directory.Name) { throw 'Cached updater manifest sequence does not match its local cache path.' }
+        if ($OldState -and $release.Sequence -lt [int]$OldState.sequence) { continue }
+        if ($OldState -and $release.Sequence -eq [int]$OldState.sequence -and [string]$OldState.manifestSha256 -and
+            [string]$OldState.manifestSha256 -cne [string]$release.TrustedManifestSha256) { throw 'Cached updater manifest conflicts with the locally activated sequence.' }
+        $versionKey = [string]$release.Manifest.updaterVersion + '-' + ([string]$release.Manifest.bundle.sha256).Substring(0,12)
+        if ($OldState -and [string]$OldState.bundleSha256 -ceq [string]$release.Manifest.bundle.sha256 -and
+            [string]$OldState.installDirectoryName -match '^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{12}(?:-repair-[0-9a-f]{8})?$') { $versionKey = [string]$OldState.installDirectoryName }
+        $versionDirectory = Join-Path (Join-Path (Join-Path $MinecraftDirectory '.kxcraft\updaters') 'KxCraft') $versionKey
+        $installedOk = Test-Path -LiteralPath $versionDirectory -PathType Container
+        if ($installedOk) {
+            foreach($name in $release.Files.Keys) {
+                $filePath = Join-Path $versionDirectory $name
+                if (!(Test-Path -LiteralPath $filePath -PathType Leaf) -or (Get-KxSha256Bytes ([IO.File]::ReadAllBytes($filePath))) -cne [string]$release.Files[$name].Sha256) { $installedOk=$false; break }
+            }
+        }
+        if (!$installedOk) { continue }
+        $release | Add-Member -NotePropertyName TrustedManifestBytes -NotePropertyValue $manifestBytes
+        $release | Add-Member -NotePropertyName TrustedSignatureBytes -NotePropertyValue $signatureBytes
+        $release | Add-Member -NotePropertyName InstallDirectoryName -NotePropertyValue $versionKey
+        $release | Add-Member -NotePropertyName InstallDirectory -NotePropertyValue $versionDirectory
+        $release | Add-Member -NotePropertyName FromCache -NotePropertyValue $true
+        return $release
+    }
+    throw 'No cached signed updater has a complete, locally verified installation; Minecraft launch is blocked.'
+}
+
+function Write-KxBootstrapRunMetrics([string]$MinecraftDirectory, [Diagnostics.Stopwatch]$Timer, [object]$Release, [switch]$Offline, [string]$Outcome = 'COMPLETE') {
+    $updaterMetricsPath = Join-Path $MinecraftDirectory '.kxcraft\prelaunch\updater-run.json'
+    $updaterMetrics = $null
+    if (Test-Path -LiteralPath $updaterMetricsPath -PathType Leaf) {
+        try { $updaterMetrics = Get-Content -LiteralPath $updaterMetricsPath -Raw | ConvertFrom-Json -ErrorAction Stop } catch { $updaterMetrics = $null }
+    }
+    if (!$updaterMetrics -or [string]$updaterMetrics.runId -cne $script:BootstrapRunId) { $updaterMetrics = $null }
+    $updaterRequests = if ($updaterMetrics) { [int]$updaterMetrics.updaterHttpRequests } else { $null }
+    $contentRequests = if ($updaterMetrics) { [int]$updaterMetrics.selectiveContentHttpRequests } else { $null }
+    $updaterHttpWait = if ($updaterMetrics) { [double]$updaterMetrics.updaterHttpWaitMilliseconds } else { 0.0 }
+    $contentHttpWait = if ($updaterMetrics) { [double]$updaterMetrics.selectiveContentHttpWaitMilliseconds } else { 0.0 }
+    $localIntegrityVerification = if ($updaterMetrics) { [double]$updaterMetrics.localIntegrityVerificationMilliseconds } else { 0.0 }
+    $packwizRuns = if ($updaterMetrics) { [int]$updaterMetrics.packwizRuns } else { $null }
+    $packwizRequests = if ($updaterMetrics -and $null -ne $updaterMetrics.packwizHttpRequests) { [int]$updaterMetrics.packwizHttpRequests } else { $null }
+    $totalRequests = if (!$updaterMetrics) { $null } elseif ($null -eq $packwizRequests) { $null } else { $script:BootstrapHttpRequestCount + $updaterRequests + $contentRequests + $packwizRequests }
+    $updaterBytes = if ($updaterMetrics) { [long]$updaterMetrics.updaterHttpBytes } else { 0L }
+    $contentBytes = if ($updaterMetrics) { [long]$updaterMetrics.selectiveContentHttpBytes } else { 0L }
+    $packwizBytes = if ($updaterMetrics -and $null -ne $updaterMetrics.packwizHttpBytes) { [long]$updaterMetrics.packwizHttpBytes } else { $null }
+    $totalBytes = if (!$updaterMetrics -or $null -eq $packwizBytes) { $null } else { $script:BootstrapHttpBytes + $updaterBytes + $contentBytes + $packwizBytes }
+    $metrics = [ordered]@{
+        schemaVersion=1; result=$Outcome; sequence=[int]$Release.Sequence; updaterVersion=[string]$Release.Manifest.updaterVersion
+        offline=[bool]$Offline; bootstrapHttpRequests=$script:BootstrapHttpRequestCount; bootstrapHttpBytes=$script:BootstrapHttpBytes
+        updaterHttpRequests=$updaterRequests; selectiveContentHttpRequests=$contentRequests; packwizRuns=$packwizRuns; packwizHttpRequests=$packwizRequests
+        totalHttpRequests=$totalRequests; updaterHttpBytes=$updaterBytes; contentHttpBytes=$contentBytes; packwizHttpBytes=$packwizBytes; totalHttpBytes=$totalBytes
+        bootstrapHttpWaitMilliseconds=[Math]::Round([double]$script:BootstrapHttpWaitMilliseconds,3)
+        updaterHttpWaitMilliseconds=[Math]::Round($updaterHttpWait,3); selectiveContentHttpWaitMilliseconds=[Math]::Round($contentHttpWait,3)
+        totalNetworkWaitMilliseconds=[Math]::Round(([double]$script:BootstrapHttpWaitMilliseconds + $updaterHttpWait + $contentHttpWait),3)
+        localIntegrityVerificationMilliseconds=[Math]::Round($localIntegrityVerification,3)
+        elapsedMilliseconds=[Math]::Round($Timer.Elapsed.TotalMilliseconds,3); recordedAtUtc=[DateTime]::UtcNow.ToString('o')
+    }
+    $parent = Join-Path $MinecraftDirectory '.kxcraft\prelaunch'
+    [IO.Directory]::CreateDirectory($parent) | Out-Null
+    Write-KxAtomicJson (Join-Path $parent 'last-run.json') $metrics
+    Write-Output ("KxCraft total pre-launch: http={0}; Packwiz runs={1}; elapsedMs={2}" -f $(if($null -eq $totalRequests){'PowerShell-only; Packwiz traffic not counted'}else{$totalRequests}),$packwizRuns,$metrics.elapsedMilliseconds)
+}
+
 try {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $script:BootstrapHttpRequestCount = 0
+    $script:BootstrapHttpBytes = 0L
+    $script:BootstrapHttpWaitMilliseconds = 0.0
+    $script:BootstrapRunId = [Guid]::NewGuid().ToString('N')
     if ([string]::IsNullOrWhiteSpace($env:INST_MC_DIR)) { throw 'Prism did not provide INST_MC_DIR.' }
     $minecraft = [IO.Path]::GetFullPath($env:INST_MC_DIR)
-    $manifestUri = [Uri]$script:ManifestUrl
-    $sigUri = [Uri]($script:ManifestUrl -replace 'manifest\.json$','manifest.sig')
-    $manifestBytes = Get-KxHttpsBytes $manifestUri $script:MaximumManifestBytes 'manifest'
-    $signatureBytes = Get-KxHttpsBytes $sigUri 16384 'signature'
-    if (!(Test-KxManifestSignature $manifestBytes $signatureBytes)) { throw 'Updater manifest signature is invalid; no local files were changed.' }
-    $release = Get-KxChannelManifest $manifestBytes
-
+    if (!(Test-Path -LiteralPath $minecraft -PathType Container)) { throw 'Prism Minecraft directory does not exist.' }
     $kxRoot = Join-Path $minecraft '.kxcraft'
-    $channelRoot = Join-Path $kxRoot ('updaters\' + $Channel)
+    $channelRoot = Join-Path (Join-Path $kxRoot 'updaters') $Channel
     [IO.Directory]::CreateDirectory($channelRoot) | Out-Null
+    foreach($path in @($kxRoot,(Join-Path $kxRoot 'updaters'),$channelRoot)) {
+        $item = Get-Item -LiteralPath $path -Force
+        if (!$item.PSIsContainer -or (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { throw 'Updater state path contains a non-directory or reparse point.' }
+    }
     $statePath = Join-Path $channelRoot 'active.json'
     $oldState = $null
-    if (Test-Path -LiteralPath $statePath -PathType Leaf) {
-        try { $oldState = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json -ErrorAction Stop }
-        catch { throw 'Local updater activation state is corrupt; preserved without changes.' }
-        if ([int]$oldState.sequence -gt $release.Sequence) { throw 'Signed updater sequence is older than this installation; refusing rollback.' }
-        if ([int]$oldState.sequence -eq $release.Sequence -and [string]$oldState.bundleSha256 -cne [string]$release.Manifest.bundle.sha256) { throw 'Signed updater sequence conflicts with the locally trusted version.' }
-        if ($release.MigrationRequired -and [int]$oldState.sequence -eq [int]$release.Sequence -and [string]$oldState.manifestSha256 -cne $script:MigrationManifestSha256) {
+    if (Test-Path -LiteralPath $statePath) {
+        $stateItem = Get-Item -LiteralPath $statePath -Force
+        if (!$stateItem.PSIsContainer -and (($stateItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0)) {
+            try { $oldState = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json -ErrorAction Stop }
+            catch { throw 'Local updater activation state is corrupt; preserved without changes.' }
+        } else { throw 'Local updater activation state is not a regular file; preserved without changes.' }
+        if ($oldState.schemaVersion -ne 1 -or [string]$oldState.channel -cne $Channel -or [int]$oldState.sequence -lt 0) { throw 'Local updater activation state has an unsupported schema.' }
+    }
+
+    $manifestUri = [Uri]$script:ManifestUrl
+    $sigUri = [Uri]($script:ManifestUrl -replace 'manifest\.json$','manifest.sig')
+    $release = $null
+    $offline = $false
+    $manifestBytes = $null
+    $signatureBytes = $null
+    try {
+        $manifestBytes = Get-KxHttpsBytes $manifestUri $script:MaximumManifestBytes 'manifest' $timer
+        $signatureBytes = Get-KxHttpsBytes $sigUri 16384 'signature' $timer
+        if (!(Test-KxManifestSignature $manifestBytes $signatureBytes)) { throw 'Updater manifest signature is invalid; no local files were changed.' }
+        $release = Get-KxChannelManifest $manifestBytes
+        if ($oldState -and [int]$oldState.sequence -gt $release.Sequence) { throw 'Signed updater sequence is older than this installation; refusing rollback.' }
+        if ($oldState -and [int]$oldState.sequence -eq $release.Sequence -and [string]$oldState.bundleSha256 -cne [string]$release.Manifest.bundle.sha256) { throw 'Signed updater sequence conflicts with the locally trusted version.' }
+        if ($release.MigrationRequired -and $oldState -and [int]$oldState.sequence -eq [int]$release.Sequence -and [string]$oldState.manifestSha256 -cne $script:MigrationManifestSha256) {
             throw 'The pre-migration bridge is no longer accepted after the permanent sequence has been trusted.'
         }
-    }
 
-    $versionKey = [string]$release.Manifest.updaterVersion + '-' + ([string]$release.Manifest.bundle.sha256).Substring(0,12)
-    if ($oldState -and [string]$oldState.bundleSha256 -ceq [string]$release.Manifest.bundle.sha256 -and
-        [string]$oldState.installDirectoryName -match '^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{12}(?:-repair-[0-9a-f]{8})?$') {
-        $versionKey = [string]$oldState.installDirectoryName
-    }
-    $versionDirectory = Join-Path $channelRoot $versionKey
-    $installedOk = $false
-    if (Test-Path -LiteralPath $versionDirectory -PathType Container) {
-        $installedOk = $true
-        foreach ($path in $release.Files.Keys) {
-            $localFile = Join-Path $versionDirectory $path
-            if (!(Test-Path -LiteralPath $localFile -PathType Leaf) -or (Get-KxSha256Bytes ([IO.File]::ReadAllBytes($localFile))) -cne [string]$release.Files[$path].Sha256) { $installedOk = $false; break }
+        $versionKey = [string]$release.Manifest.updaterVersion + '-' + ([string]$release.Manifest.bundle.sha256).Substring(0,12)
+        if ($oldState -and [string]$oldState.bundleSha256 -ceq [string]$release.Manifest.bundle.sha256 -and
+            [string]$oldState.installDirectoryName -match '^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{12}(?:-repair-[0-9a-f]{8})?$') { $versionKey = [string]$oldState.installDirectoryName }
+        $versionDirectory = Join-Path $channelRoot $versionKey
+        $installedOk = $false
+        if (Test-Path -LiteralPath $versionDirectory -PathType Container) {
+            $installedOk = $true
+            foreach ($name in $release.Files.Keys) {
+                $localFile = Join-Path $versionDirectory $name
+                if (!(Test-Path -LiteralPath $localFile -PathType Leaf) -or (Get-KxSha256Bytes ([IO.File]::ReadAllBytes($localFile))) -cne [string]$release.Files[$name].Sha256) { $installedOk = $false; break }
+            }
         }
         if (!$installedOk) {
-            $versionKey = [string]$release.Manifest.updaterVersion + '-' + ([string]$release.Manifest.bundle.sha256).Substring(0,12) + '-repair-' + ([Guid]::NewGuid().ToString('N').Substring(0,8))
-            $versionDirectory = Join-Path $channelRoot $versionKey
+            if (Test-Path -LiteralPath $versionDirectory) {
+                $versionKey = [string]$release.Manifest.updaterVersion + '-' + ([string]$release.Manifest.bundle.sha256).Substring(0,12) + '-repair-' + ([Guid]::NewGuid().ToString('N').Substring(0,8))
+                $versionDirectory = Join-Path $channelRoot $versionKey
+            }
+            Write-Output ('KxCraft: verificando el actualizador ' + $release.Manifest.updaterVersion + '...')
+            $bundleBytes = Get-KxHttpsBytes $release.BundleUri $script:MaximumBundleBytes 'bundle' $timer -AllowUpdateDownload
+            if ($bundleBytes.Length -ne [long]$release.Manifest.bundle.length -or (Get-KxSha256Bytes $bundleBytes) -cne [string]$release.Manifest.bundle.sha256) { throw 'Updater bundle integrity check failed; previous version remains active.' }
+            $stage = Join-Path $channelRoot ('.stage-' + [Guid]::NewGuid().ToString('N'))
+            [IO.Directory]::CreateDirectory($stage) | Out-Null
+            try {
+                Expand-KxVerifiedBundle $bundleBytes $release.Files $stage
+                [IO.Directory]::Move($stage, $versionDirectory)
+            } catch {
+                $stageFull = [IO.Path]::GetFullPath($stage)
+                $rootFull = [IO.Path]::GetFullPath($channelRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+                if ($stageFull.StartsWith($rootFull,[StringComparison]::OrdinalIgnoreCase) -and (Split-Path -Leaf $stageFull) -match '^\.stage-[0-9a-f]{32}$' -and (Test-Path -LiteralPath $stageFull -PathType Container)) { Remove-Item -LiteralPath $stageFull -Recurse -Force }
+                throw
+            }
         }
+        $release | Add-Member -NotePropertyName InstallDirectoryName -NotePropertyValue $versionKey
+        $release | Add-Member -NotePropertyName InstallDirectory -NotePropertyValue $versionDirectory
+        $release | Add-Member -NotePropertyName FromCache -NotePropertyValue $false
+        Write-KxManifestCache $minecraft $manifestBytes $signatureBytes $release
+    } catch {
+        $transientNetworkFailure = $false
+        if ($_.Exception -and $_.Exception.Data -and $_.Exception.Data.Contains('KxBootstrapTransientTransport')) {
+            $transientNetworkFailure = [bool]$_.Exception.Data['KxBootstrapTransientTransport']
+        }
+        if (!$transientNetworkFailure) { throw }
+        Write-Warning $_.Exception.Message
+        Write-Output 'KxCraft: GitHub no respondió a tiempo; se intentará continuar con la última instalación autenticada y completa.'
+        $release = Get-KxCachedRelease $minecraft $oldState
+        $offline = $true
+        $manifestBytes = $release.TrustedManifestBytes
+        $signatureBytes = $release.TrustedSignatureBytes
+        $versionKey = $release.InstallDirectoryName
+        $versionDirectory = $release.InstallDirectory
     }
 
-    if (!$installedOk) {
-        Write-Output ('KxCraft: verificando el actualizador ' + $release.Manifest.updaterVersion + '...')
-        $bundleBytes = Get-KxHttpsBytes $release.BundleUri $script:MaximumBundleBytes 'bundle'
-        if ($bundleBytes.Length -ne [long]$release.Manifest.bundle.length -or (Get-KxSha256Bytes $bundleBytes) -cne [string]$release.Manifest.bundle.sha256) { throw 'Updater bundle integrity check failed; previous version remains active.' }
-        $stage = Join-Path $channelRoot ('.stage-' + [Guid]::NewGuid().ToString('N'))
-        [IO.Directory]::CreateDirectory($stage) | Out-Null
-        try {
-            Expand-KxVerifiedBundle $bundleBytes $release.Files $stage
-            [IO.Directory]::Move($stage, $versionDirectory)
-        } catch {
-            if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-            throw
-        }
-    }
-
-    $newState = [pscustomobject]@{ schemaVersion=1; channel=$Channel; sequence=$release.Sequence; updaterVersion=[string]$release.Manifest.updaterVersion; bundleSha256=[string]$release.Manifest.bundle.sha256; installDirectoryName=$versionKey; manifestSha256=[string]$release.TrustedManifestSha256; activatedAtUtc=[DateTime]::UtcNow.ToString('o') }
-
-    $updaterPath = Join-Path $versionDirectory 'KxCraft-Updater.ps1'
+    if ($null -eq $release) { throw 'No signed updater release is available.' }
+    $packBootstrap = Join-Path $versionDirectory 'KxCraft-Updater.ps1'
     $powershell = Join-Path $PSHOME 'powershell.exe'
     if (!(Test-Path -LiteralPath $powershell -PathType Leaf)) { $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe' }
     if (!(Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'Windows PowerShell 5.1 could not be located.' }
-    $argList = @('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$updaterPath,'-PackTomlUrl',$release.PackUrl,'-MinecraftDirectory',$minecraft,'-ExpectedPackSha256',$release.PackHash,'-ExpectedModCount',[string]$release.ModCount)
+    $remainingBudget = [Math]::Max(0,[int][Math]::Floor(5000 - $timer.Elapsed.TotalMilliseconds))
+    $newState = [pscustomobject]@{ schemaVersion=1; channel=$Channel; sequence=$release.Sequence; updaterVersion=[string]$release.Manifest.updaterVersion; bundleSha256=[string]$release.Manifest.bundle.sha256; installDirectoryName=$versionKey; manifestSha256=[string]$release.TrustedManifestSha256; activatedAtUtc=[DateTime]::UtcNow.ToString('o') }
+    $argList = @('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$packBootstrap,'-PackTomlUrl',$release.PackUrl,'-MinecraftDirectory',$minecraft,'-ExpectedPackSha256',$release.PackHash,'-ExpectedModCount',[string]$release.ModCount,'-NetworkBudgetMilliseconds',[string]$remainingBudget,'-BootstrapRunId',$script:BootstrapRunId,'-BootstrapHttpRequests',[string]$script:BootstrapHttpRequestCount,'-BootstrapHttpBytes',[string]$script:BootstrapHttpBytes,'-BootstrapHttpWaitMilliseconds',[string][Math]::Floor($script:BootstrapHttpWaitMilliseconds),'-BootstrapElapsedMilliseconds',[string][Math]::Floor($timer.Elapsed.TotalMilliseconds))
+    if ($offline) { $argList += '-UseAuthenticatedOfflineState' }
     $encodedArgs = ($argList | ForEach-Object { ConvertTo-KxProcessArgument ([string]$_) }) -join ' '
     $process = Start-Process -FilePath $powershell -ArgumentList $encodedArgs -WorkingDirectory $minecraft -Wait -PassThru -NoNewWindow -ErrorAction Stop
+    if ($process.ExitCode -eq 11) {
+        try { Write-KxBootstrapRunMetrics $minecraft $timer $release -Offline:$offline -Outcome 'UPDATE_DEFERRED_LAST_COMPLETE_LAUNCH' } catch { Write-Warning ('KxCraft bootstrap metrics could not be saved: ' + $_.Exception.Message) }
+        Write-Output 'KxCraft: la distribución no respondió durante la actualización. Se mantiene el estado anterior y se permite iniciar Minecraft.'
+        exit 0
+    }
     if ($process.ExitCode -ne 0) { throw ('Versioned updater failed with exit code ' + $process.ExitCode + '; Minecraft will not start.') }
     Write-KxAtomicJson $statePath $newState
+    try { Write-KxBootstrapRunMetrics $minecraft $timer $release -Offline:$offline } catch { Write-Warning ('KxCraft bootstrap metrics could not be saved: ' + $_.Exception.Message) }
     Write-Output 'KxCraft: actualización verificada. Minecraft puede iniciarse.'
     exit 0
 } catch {
