@@ -1,0 +1,8 @@
+name = "Warium: Better Missiles"
+filename = "more_missiles-1.1.0-NEOFORGE.jar"
+side = "client"
+
+[download]
+url = "https://cdn.modrinth.com/data/2V8VdrFN/versions/QHxYZ7bz/more_missiles-1.1.0-NEOFORGE.jar"
+hash-format = "sha256"
+hash = "f4d8f60c09f7f51910f024b33a25a71bbbaa35b3edbccf5d4b81e45c7a987fe9"

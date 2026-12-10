@@ -376,8 +376,8 @@ hash = "d55c9a6dbeb7b018a47fad87dcbf2c6b9e78e6ab2e293790c4cf298e1a71fc3d"
 metafile = true
 
 [[files]]
-file = "mods/create-radars-0.4.9.4.jar.pw.toml"
-hash = "9076bb491dc3071f37c0b5446ac1c55e6dbb75d4e4b89cf08149abe55a2f019a"
+file = "mods/create_radar-5.1.3-1.21.1.jar.pw.toml"
+hash = "d16babde9adc77c352d4ca6ed6d36ee471921eea1b0a35a3177512f41495b5a0"
 metafile = true
 
 [[files]]
@@ -516,8 +516,8 @@ hash = "0e4f89480d0ed1ac2b325a169ec118ad42ca8a73d07b697611511204e964fd42"
 metafile = true
 
 [[files]]
-file = "mods/DistantHorizons-3.4.0-1.21.1-fabric-neoforge.jar.pw.toml"
-hash = "4e9b022ce866add337403b09da2f455aff58f21ea72a1f3afc0baf2678b2fd44"
+file = "mods/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar.pw.toml"
+hash = "8ccd3c99d8758574af7bdab178e0e1af1e97172111febe40c1e161db5c5541b5"
 metafile = true
 
 [[files]]
@@ -773,6 +773,11 @@ metafile = true
 [[files]]
 file = "mods/moonlight-1.21.1-3.7.2-neoforge.jar.pw.toml"
 hash = "ef45e19b9393421dd2713d3311d009b92c9f2cf4eacb6fd5897442d8e1dabc7d"
+metafile = true
+
+[[files]]
+file = "mods/more_missiles-1.1.0-NEOFORGE.jar.pw.toml"
+hash = "0ce15dc595ceb3f13069b3ec6b8274c3494ca45c7ea9284949476d8f8ca8c192"
 metafile = true
 
 [[files]]
@@ -1126,11 +1131,6 @@ hash = "bb3acf8ab44915b65f5131a43aacbd86f1867083f5821f6a75fd1125103a30f7"
 metafile = true
 
 [[files]]
-file = "mods/yarl-1.21.x-1.1-NEOFORGE.jar.pw.toml"
-hash = "7a144142a4bb54bcdc02ea9745681b3c5e2d3dba309f967dfbe42db88d23b782"
-metafile = true
-
-[[files]]
 file = "mods/yourstruly-neoforge-1.0.1+mc1.21.1.jar.pw.toml"
 hash = "e139da5b06250865f3c1b88480669c3ba90d55ece559e94955a1b6727de171a4"
 metafile = true
@@ -1140,3 +1140,7 @@ file = "mods/YungsApi-1.21.1-NeoForge-5.1.9.jar.pw.toml"
 hash = "72ab41a09bf8b5b64787880fef38c9a32232abeafc07bb17f5650659e6d769a0"
 metafile = true
 
+[[files]]
+file = "mods/NoChatReports-NEOFORGE-1.21.1-v2.9.1.jar.pw.toml"
+hash = "f6700873aba7a3ed1599c86226aa2af21449a38988455ae488e46fb065adaa04"
+metafile = true

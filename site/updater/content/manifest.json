@@ -1,11 +1,110 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "sequence": 1,
+  "sequence": 2,
   "components": {
     "config": {
-      "revision": "r0",
-      "entries": []
+      "revision": "r1",
+      "entries": [
+        {
+          "path": "config/slate/chat.json",
+          "mode": "merge",
+          "format": "json",
+          "operations": [
+            { "op": "set", "path": "/density", "value": "COMPACT" },
+            { "op": "set", "path": "/restoreHistory", "value": true },
+            { "op": "set", "path": "/historySize", "value": 200 }
+          ]
+        },
+        {
+          "path": "config/slate/core.json",
+          "mode": "merge",
+          "format": "json",
+          "operations": [
+            { "op": "set", "path": "/skin", "value": "VANILLA" },
+            { "op": "set", "path": "/layout", "value": "VANILLA" },
+            { "op": "set", "path": "/customLayout", "value": false }
+          ]
+        },
+        {
+          "path": "config/DistantHorizons.toml",
+          "mode": "merge",
+          "format": "toml",
+          "operations": [
+            { "op": "set", "section": "client.advanced.autoUpdater", "key": "enableAutoUpdater", "value": false },
+            { "op": "set", "section": "client.advanced.autoUpdater", "key": "enableSilentUpdates", "value": false },
+            { "op": "set", "section": "common.logging.warning", "key": "showExplicitGcDisabledWarning", "value": false },
+            { "op": "set", "section": "common.logging.warning", "key": "showUpdateQueueOverloadedChatWarning", "value": false },
+            { "op": "set", "section": "common.logging.warning", "key": "showHighVanillaRenderDistanceWarning", "value": false },
+            { "op": "set", "section": "common.logging.warning", "key": "showGarbageCollectorWarning", "value": false }
+          ]
+        },
+        {
+          "path": "config/jade/jade.json",
+          "mode": "merge",
+          "format": "json",
+          "operations": [
+            { "op": "set", "path": "/overlay/overlayAnchorX", "value": 0.0 },
+            { "op": "set", "path": "/overlay/overlayPosX", "value": 0.01 }
+          ]
+        },
+        {
+          "path": "config/cr_aero_structures-client.toml",
+          "mode": "merge",
+          "format": "toml",
+          "operations": [
+            { "op": "set", "section": "", "key": "showLoginMessage", "value": false }
+          ]
+        },
+        {
+          "path": "config/NoChatReports/NCR-Client.json",
+          "mode": "merge",
+          "format": "json",
+          "operations": [
+            { "op": "set", "path": "/hideWarningToast", "value": true }
+          ]
+        },
+        {
+          "path": "config/vista-client.toml",
+          "mode": "merge",
+          "format": "toml",
+          "operations": [
+            { "op": "set", "section": "wave_gate", "key": "ffmpeg_enabled", "value": false }
+          ]
+        },
+        {
+          "path": "config/analoglib/analoglib.client.toml",
+          "mode": "merge",
+          "format": "toml",
+          "operations": [
+            { "op": "set", "section": "", "key": "dependencyWelcomeScreen", "value": false }
+          ]
+        },
+        {
+          "path": "config/create_avionics-client.toml",
+          "mode": "merge",
+          "format": "toml",
+          "operations": [
+            { "op": "set", "section": "", "key": "announceUpdates", "value": false }
+          ]
+        },
+        {
+          "path": "config/aero_cam_sync-client.toml",
+          "mode": "merge",
+          "format": "toml",
+          "operations": [
+            { "op": "set", "section": "", "key": "configSchemaVersion", "value": 5 }
+          ]
+        },
+        {
+          "path": "config/rocketnautics-client.toml",
+          "mode": "merge",
+          "format": "toml",
+          "operations": [
+            { "op": "set", "section": "", "key": "hasShownWorldBorderWarning", "value": true }
+          ]
+        }
+      ]
     },
     "resourcepacks": {
       "revision": "r0",
