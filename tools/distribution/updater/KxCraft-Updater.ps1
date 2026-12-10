@@ -1517,6 +1517,7 @@ $minecraftDirectory = [IO.Path]::GetFullPath($MinecraftDirectory)
 $script:KxRoutineMode = 'online-check'
 $transaction = $null
 $preflight = $null
+$packBytes = $null
 try {
     if ($UseAuthenticatedOfflineState) {
         Set-KxUpdaterStage 'reject-legacy-offline-launch-authorization'
