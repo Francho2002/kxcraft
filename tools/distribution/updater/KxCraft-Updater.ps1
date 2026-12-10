@@ -1560,7 +1560,7 @@ try {
     $script:KxHttpMaxRetriesPerRequest = 2
     $script:KxHttpGlobalRetryBudget = 12
     $script:KxHttpRetryDelayMilliseconds = @(1000,2000)
-    if ($null -eq $packBytes) { $packBytes = Get-RemoteBytes -Uri $packUri -Phase 'update.pack-toml' }
+    $packBytes = Get-RemoteBytes -Uri $packUri -Phase 'update.pack-toml'
     if ((Get-Sha256Bytes $packBytes) -cne $ExpectedPackSha256) { throw 'Downloaded pack.toml does not match the signed updater manifest.' }
 
     Set-KxUpdaterStage 'preflight-packwiz-shaders-and-mods'
