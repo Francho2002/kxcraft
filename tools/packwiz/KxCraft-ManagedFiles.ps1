@@ -1,5 +1,24 @@
-﻿Set-StrictMode -Version Latest
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+function Test-KxJsonHasProperties([object]$Object, [string[]]$Names) {
+    if ($null -eq $Object -or $Object -isnot [Management.Automation.PSCustomObject]) { return $false }
+    foreach ($name in $Names) {
+        if ($null -eq $Object.PSObject.Properties[$name]) { return $false }
+    }
+    return $true
+}
+
+function Get-KxMergeMismatchPolicy([object]$Operation) {
+    if ($null -eq $Operation -or $Operation -isnot [Management.Automation.PSCustomObject]) {
+        throw 'Merge operation is not a JSON object.'
+    }
+    $policyProperty = $Operation.PSObject.Properties['onMismatch']
+    if ($null -eq $policyProperty) { return 'abort' }
+    $policy = [string]$policyProperty.Value
+    if ($policy -cnotin @('skip', 'abort')) { throw 'Invalid merge precondition policy.' }
+    return $policy
+}
 
 function Get-KxManagedFileState([string]$MinecraftDirectory, [string]$PackTomlUrl) {
     $root = [IO.Path]::GetFullPath($MinecraftDirectory)
@@ -14,10 +33,16 @@ function Get-KxManagedFileState([string]$MinecraftDirectory, [string]$PackTomlUr
 
     try { $state = Get-Content -LiteralPath $statePath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
     catch { throw "KxCraft managed-file state cannot be read; refusing Packwiz update: $($_.Exception.Message)" }
+    if (!(Test-KxJsonHasProperties $state @('schemaVersion', 'packTomlUrl', 'files')) -or $state.files -isnot [Array]) {
+        throw 'KxCraft managed-file state is missing required JSON properties; refusing Packwiz update.'
+    }
     if ($state.schemaVersion -ne 1 -or [string]$state.packTomlUrl -ne $PackTomlUrl) {
         throw 'KxCraft managed-file state is incompatible with this Packwiz URL; preserving it and blocking launch.'
     }
     foreach ($entry in $state.files) {
+        if (!(Test-KxJsonHasProperties $entry @('path', 'sha256'))) {
+            throw 'KxCraft managed-file state contains a record with missing JSON properties.'
+        }
         $relative = [string]$entry.path
         $hash = [string]$entry.sha256
         Test-KxManagedRelativePath $relative
@@ -63,16 +88,47 @@ function Get-KxPackwizCachedModState([string]$MinecraftDirectory) {
     }
     try { $cache = Get-Content -LiteralPath $cachePath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
     catch { throw "Could not read Packwiz cached-file ownership before update: $($_.Exception.Message)" }
-    if ($null -eq $cache.cachedFiles) { throw 'Packwiz cache has no cachedFiles registry; refusing to update without file ownership evidence.' }
+    if (!(Test-KxJsonHasProperties $cache @('cachedFiles')) -or $null -eq $cache.cachedFiles -or
+        $cache.cachedFiles -isnot [Management.Automation.PSCustomObject]) {
+        throw 'Packwiz cache has no valid cachedFiles registry; refusing to update without file ownership evidence.'
+    }
 
     foreach ($entryProperty in $cache.cachedFiles.PSObject.Properties) {
         $entry = $entryProperty.Value
-        $relative = [string]$entry.cachedLocation
-        if ($relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') { continue }
+        $cacheKey = [string]$entryProperty.Name
+        $isMetafile = $cacheKey -match '\.pw\.toml$'
+        $expectedRelative = if ($isMetafile) { [regex]::Replace($cacheKey, '\.pw\.toml$', '') } else { $cacheKey }
+        $expectedManagedPath = $expectedRelative -match '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$'
+        $locationProperty = if ($entry -is [Management.Automation.PSCustomObject]) { $entry.PSObject.Properties['cachedLocation'] } else { $null }
+        if ($null -eq $locationProperty) {
+            if ($expectedManagedPath) { throw "Packwiz cache is missing cachedLocation for managed entry $cacheKey; refusing to trust ownership." }
+            continue
+        }
+        $relative = [string]$locationProperty.Value
+        if ($relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') {
+            if ($expectedManagedPath) { throw "Packwiz cache path does not match its managed entry $cacheKey; refusing to trust ownership." }
+            continue
+        }
         Test-KxManagedRelativePath $relative
+        if (!$expectedManagedPath -or $relative -cne $expectedRelative) {
+            throw "Packwiz cachedLocation does not match its cache key for $relative; refusing to trust ownership."
+        }
 
-        $hashType = [string]$entry.linkedFileHash.type
-        $hash = [string]$entry.linkedFileHash.value
+        if ($isMetafile) {
+            if (!(Test-KxJsonHasProperties $entry @('linkedFileHash')) -or
+                !(Test-KxJsonHasProperties $entry.linkedFileHash @('type', 'value'))) {
+                throw "Packwiz metafile lacks a valid linkedFileHash for $relative; refusing to trust ownership."
+            }
+            $hashRecord = $entry.linkedFileHash
+        } else {
+            if (!(Test-KxJsonHasProperties $entry @('hash')) -or
+                !(Test-KxJsonHasProperties $entry.hash @('type', 'value'))) {
+                throw "Packwiz direct file lacks a valid hash for $relative; refusing to trust ownership."
+            }
+            $hashRecord = $entry.hash
+        }
+        $hashType = [string]$hashRecord.type
+        $hash = [string]$hashRecord.value
         if ($hashType -ceq 'sha256' -and $hash -match '^[0-9a-fA-F]{64}$') {
             $hash = $hash.ToLowerInvariant()
         } elseif ($hashType -ceq 'sha512' -and $hash -match '^[0-9a-fA-F]{128}$') {
@@ -87,7 +143,7 @@ function Get-KxPackwizCachedModState([string]$MinecraftDirectory) {
             }
             $hash = Get-KxManagedFileSha256 $localPath
         } else {
-            throw "Packwiz cache lacks a valid linked-file SHA-256 or SHA-512 for $relative; refusing update."
+            throw "Packwiz cache lacks a valid file SHA-256 or SHA-512 for $relative; refusing update."
         }
         if ($files.ContainsKey($relative) -and $files[$relative] -cne $hash) {
             throw "Packwiz cache contains conflicting ownership hashes for $relative."
@@ -523,10 +579,13 @@ function Get-KxContentState([string]$MinecraftDirectory) {
         $state = ConvertFrom-Json -InputObject $stateText -ErrorAction Stop
     }
     catch { throw "Selective-content state cannot be read safely: $($_.Exception.Message)" }
-    if ($state.schemaVersion -ne 1 -or [int]$state.sequence -lt 1 -or [string]$state.manifestSha256 -cnotmatch '^[0-9a-f]{64}$' -or
-        $null -eq $state.config -or [string]$state.config.revision -cnotmatch '^r(?:0|[1-9][0-9]{0,8})$' -or [string]$state.config.digest -cnotmatch '^[0-9a-f]{64}$' -or
-        $null -eq $state.resourcepacks -or [string]$state.resourcepacks.revision -cnotmatch '^r(?:0|[1-9][0-9]{0,8})$' -or [string]$state.resourcepacks.digest -cnotmatch '^[0-9a-f]{64}$') { throw 'Selective-content state has an unsupported or malformed schema.' }
+    if (!(Test-KxJsonHasProperties $state @('schemaVersion', 'sequence', 'manifestSha256', 'config', 'resourcepacks', 'files')) -or
+        $state.files -isnot [Array] -or !(Test-KxJsonHasProperties $state.config @('revision', 'digest')) -or !(Test-KxJsonHasProperties $state.resourcepacks @('revision', 'digest')) -or
+        $state.schemaVersion -ne 1 -or [int]$state.sequence -lt 1 -or [string]$state.manifestSha256 -cnotmatch '^[0-9a-f]{64}$' -or
+        [string]$state.config.revision -cnotmatch '^r(?:0|[1-9][0-9]{0,8})$' -or [string]$state.config.digest -cnotmatch '^[0-9a-f]{64}$' -or
+        [string]$state.resourcepacks.revision -cnotmatch '^r(?:0|[1-9][0-9]{0,8})$' -or [string]$state.resourcepacks.digest -cnotmatch '^[0-9a-f]{64}$') { throw 'Selective-content state has an unsupported or malformed schema.' }
     foreach ($entry in @($state.files)) {
+        if (!(Test-KxJsonHasProperties $entry @('path', 'component', 'sha256'))) { throw 'Selective-content state contains a record with missing JSON properties.' }
         $relative = [string]$entry.path
         $component = [string]$entry.component
         $hash = [string]$entry.sha256
@@ -535,8 +594,10 @@ function Get-KxContentState([string]$MinecraftDirectory) {
         $files[$relative] = $hash
     }
     $authenticatedManifest = $null
-    if ($state.PSObject.Properties['authenticatedManifest'] -and $null -ne $state.authenticatedManifest) {
-        $cache = $state.authenticatedManifest
+    $authenticatedProperty = $state.PSObject.Properties['authenticatedManifest']
+    if ($null -ne $authenticatedProperty) {
+        if (!(Test-KxJsonHasProperties $authenticatedProperty.Value @('manifestBase64', 'signatureBase64'))) { throw 'Selective-content authenticated-manifest cache is malformed.' }
+        $cache = $authenticatedProperty.Value
         $cacheProperties = @($cache.PSObject.Properties.Name)
         $cachedManifestBase64 = [string]$cache.manifestBase64
         $cachedSignatureBase64 = [string]$cache.signatureBase64
@@ -598,7 +659,7 @@ function Invoke-KxTomlContentMerge([string]$Text, [object[]]$Operations) {
         $newValue = ConvertTo-KxTomlValue $operation.value
         if ($keyMatches.Count -eq 0) {
             if ($operation.PSObject.Properties['expected']) {
-                if ([string]$operation.onMismatch -ceq 'skip') { continue }
+                if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }
                 throw "TOML merge precondition failed for missing [$section] $key; preserving the file."
             }
             $newline = "`r`n"
@@ -661,7 +722,7 @@ function Invoke-KxTomlContentMerge([string]$Text, [object[]]$Operations) {
         if ($operation.PSObject.Properties['expected']) {
             $expectedValue = ConvertTo-KxTomlValue $operation.expected
             if ($oldValue -cne $expectedValue) {
-                if ([string]$operation.onMismatch -ceq 'skip') { continue }
+                if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }
                 throw "TOML merge precondition failed for [$section] $key; preserving the file."
             }
         }
@@ -708,14 +769,14 @@ function Invoke-KxSnbtContentMerge([string]$Text, [object[]]$Operations) {
             if (!$match.Success) { throw 'SNBT font_scale line is malformed; preserving the file.' }
             $oldValue = $match.Groups['value'].Value
             if ($operation.PSObject.Properties['expected'] -and $oldValue -cne [string]$operation.expected) {
-                if ([string]$operation.onMismatch -ceq 'skip') { continue }
+                if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }
                 throw 'SNBT font_scale merge precondition failed; preserving the file.'
             }
             if ($oldValue -cne $newValue) { $lines[$index].Core = $match.Groups['prefix'].Value + $newValue + $match.Groups['suffix'].Value }
             continue
         }
         if ($operation.PSObject.Properties['expected']) {
-            if ([string]$operation.onMismatch -ceq 'skip') { continue }
+            if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }
             throw 'SNBT font_scale merge precondition failed because the property is missing; preserving the file.'
         }
         $insertAt = -1
@@ -862,7 +923,7 @@ function Invoke-KxJsonContentMerge([string]$Text, [object[]]$Operations) {
         $property = $matches[0]
         if ($operation.PSObject.Properties['expected']) {
             if ((ConvertTo-KxJsonComparable $property.Value) -cne (ConvertTo-KxJsonComparable $operation.expected)) {
-                if ([string]$operation.onMismatch -ceq 'skip') { continue }
+                if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }
                 throw "JSON merge precondition failed at $($operation.path); preserving the file."
             }
         }
@@ -880,6 +941,7 @@ function Get-KxContentComponentDigest([object]$Component) {
 }
 
 function Assert-KxContentEntry([object]$Entry, [string]$Component) {
+    if (!(Test-KxJsonHasProperties $Entry @('path','mode'))) { throw 'Selective-content entry is missing required JSON properties.' }
     $path = [string]$Entry.path
     Test-KxContentPath $path $Component
     $mode = [string]$Entry.mode
@@ -888,7 +950,7 @@ function Assert-KxContentEntry([object]$Entry, [string]$Component) {
     if ($mode -ceq 'replace' -or $mode -ceq 'install-if-missing') {
         $allowed = @('path', 'mode', 'source')
         if ($Entry.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowed }) { throw "Unexpected field in '$mode' entry for $path." }
-        if ($null -eq $Entry.source -or @($Entry.source.PSObject.Properties.Name).Count -ne 3 -or
+        if (!(Test-KxJsonHasProperties $Entry @('source')) -or !(Test-KxJsonHasProperties $Entry.source @('url','length','sha256')) -or @($Entry.source.PSObject.Properties.Name).Count -ne 3 -or
             @($Entry.source.PSObject.Properties.Name | Where-Object { $_ -cnotin @('url', 'length', 'sha256') }).Count -gt 0 -or
             [string]$Entry.source.sha256 -cnotmatch '^[0-9a-f]{64}$' -or [string]$Entry.source.length -cnotmatch '^[1-9][0-9]{0,8}$') { throw "Invalid source metadata for $path." }
         $length = 0L
@@ -897,6 +959,7 @@ function Assert-KxContentEntry([object]$Entry, [string]$Component) {
         return [long]$length
     }
     if ($mode -ceq 'merge') {
+        if (!(Test-KxJsonHasProperties $Entry @('format','operations')) -or $Entry.operations -isnot [Array]) { throw "Merge entry is missing required format or operations fields for $path." }
         $allowed = @('path', 'mode', 'format', 'operations')
         if ($Entry.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowed }) { throw "Unexpected field in merge entry for $path." }
         if ([string]$Entry.format -cnotin @('json', 'toml', 'snbt') -or $Component -cne 'config') { throw "Merge is limited to JSON, TOML, or selective SNBT config files: $path." }
@@ -904,20 +967,21 @@ function Assert-KxContentEntry([object]$Entry, [string]$Component) {
         $operations = @($Entry.operations)
         if ($operations.Count -lt 1 -or $operations.Count -gt 256) { throw "Merge operation count is invalid for $path." }
         foreach ($operation in $operations) {
+            if ($null -eq $operation -or $operation -isnot [Management.Automation.PSCustomObject]) { throw "Merge operation is not a JSON object for $path." }
             if ([string]$Entry.format -ceq 'toml') {
                 $allowedOperation = @('op', 'section', 'key', 'value', 'expected', 'onMismatch')
                 if ($operation.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowedOperation }) { throw "Unknown TOML operation field for $path." }
-                if ([string]$operation.op -cne 'set' -or !$operation.PSObject.Properties['value'] -or !$operation.PSObject.Properties['section'] -or [string]$operation.key -cnotmatch '^[A-Za-z0-9_-]+$') { throw "Malformed TOML operation for $path." }
+                if (!(Test-KxJsonHasProperties $operation @('op','section','key','value')) -or [string]$operation.op -cne 'set' -or [string]$operation.key -cnotmatch '^[A-Za-z0-9_-]+$') { throw "Malformed TOML operation for $path." }
                 if ($operation.PSObject.Properties['section'] -and [string]$operation.section -cmatch '[\r\n\[\]]') { throw "Malformed TOML section for $path." }
             } elseif ([string]$Entry.format -ceq 'snbt') {
                 if ($path -cne 'config/ftbchunks-client.snbt') { throw "SNBT selective merge is reserved exclusively for FTB Chunks client configuration: $path." }
                 $allowedOperation = @('op', 'key', 'value', 'expected', 'onMismatch')
                 if ($operation.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowedOperation }) { throw "Unknown SNBT operation field for $path." }
-                if ([string]$operation.op -cne 'set' -or [string]$operation.key -cne 'font_scale' -or !$operation.PSObject.Properties['value'] -or [string]$operation.value -cnotmatch '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD]$') { throw "Malformed SNBT font_scale operation for $path." }
+                if (!(Test-KxJsonHasProperties $operation @('op','key','value')) -or [string]$operation.op -cne 'set' -or [string]$operation.key -cne 'font_scale' -or [string]$operation.value -cnotmatch '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD]$') { throw "Malformed SNBT font_scale operation for $path." }
             } else {
                 $allowedOperation = @('op', 'path', 'value', 'expected', 'onMismatch')
                 if ($operation.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowedOperation }) { throw "Unknown JSON operation field for $path." }
-                if ([string]$operation.op -cnotin @('set', 'remove')) { throw "Unsupported JSON operation for $path." }
+                if (!(Test-KxJsonHasProperties $operation @('op','path')) -or [string]$operation.op -cnotin @('set', 'remove')) { throw "Unsupported or incomplete JSON operation for $path." }
                 [void](ConvertFrom-KxJsonPointer ([string]$operation.path))
                 if ([string]$operation.op -ceq 'set' -and !$operation.PSObject.Properties['value']) { throw "JSON set operation has no value for $path." }
                 if ([string]$operation.op -ceq 'remove' -and $operation.PSObject.Properties['value']) { throw "JSON remove operation must not include a value for $path." }
@@ -929,6 +993,7 @@ function Assert-KxContentEntry([object]$Entry, [string]$Component) {
     }
     $allowed = @('path', 'mode', 'previousSha256')
     if ($Entry.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowed }) { throw "Unexpected field in remove entry for $path." }
+    if (!(Test-KxJsonHasProperties $Entry @('previousSha256'))) { throw "Remove entry has no prior hash list for $path." }
     $previous = @($Entry.previousSha256)
     if ($previous.Count -lt 1 -or $previous.Count -gt 16) { throw "Remove entry requires known prior hashes for $path." }
     foreach ($hash in $previous) { if ([string]$hash -cnotmatch '^[0-9a-f]{64}$') { throw "Invalid prior hash in remove entry for $path." } }
@@ -1026,8 +1091,10 @@ function Invoke-KxContentBackupRetention([string]$MinecraftDirectory, [string]$P
 function Restore-KxContentPending([string]$MinecraftDirectory, [object]$Journal) {
     $root = [IO.Path]::GetFullPath($MinecraftDirectory)
     $backupRoot = Join-Path $root ('.kxcraft-content/backups/' + [string]$Journal.transactionId)
-    if ([string]$Journal.schema -cne 'kxcraft-content-transaction-v1' -or [string]$Journal.transactionId -cnotmatch '^[0-9a-f]{32}$') { throw 'Pending selective-content journal is malformed.' }
+    if (!(Test-KxJsonHasProperties $Journal @('schema','transactionId','operations','stateExisted','stateSha256')) -or $Journal.operations -isnot [Array] -or
+        [string]$Journal.schema -cne 'kxcraft-content-transaction-v1' -or [string]$Journal.transactionId -cnotmatch '^[0-9a-f]{32}$') { throw 'Pending selective-content journal is malformed.' }
     foreach ($entry in @($Journal.operations | Sort-Object -Property order -Descending)) {
+        if (!(Test-KxJsonHasProperties $entry @('order','path','component','existedBefore','originalSha256','targetSha256','backupRelative'))) { throw 'Pending selective-content journal contains an incomplete operation.' }
         $relative = [string]$entry.path
         $component = [string]$entry.component
         $target = Get-KxContentTargetPath $root $relative $component
@@ -1064,6 +1131,7 @@ function Invoke-KxCraftContentManifest([string]$MinecraftDirectory, [object]$Man
     $privateDirectory = Ensure-KxContentPrivateDirectory $root '.kxcraft-content'
     $state = Get-KxContentState $root
     $sequence = 0
+    if ($null -eq $Manifest -or $Manifest -isnot [Management.Automation.PSCustomObject]) { throw 'Selective-content manifest is not a JSON object.' }
     $topProperties = @($Manifest.PSObject.Properties.Name)
     if ($topProperties.Count -ne 4 -or @($topProperties | Where-Object { $_ -cnotin @('schemaVersion', 'state', 'sequence', 'components') }).Count -gt 0 -or
         [string]$Manifest.schemaVersion -cne '1' -or [string]$Manifest.state -cne 'PUBLISHED' -or [string]$Manifest.sequence -cnotmatch '^[1-9][0-9]{0,8}$' -or ![int]::TryParse([string]$Manifest.sequence, [Globalization.NumberStyles]::None, [Globalization.CultureInfo]::InvariantCulture, [ref]$sequence) -or $sequence -lt 1) { throw 'Selective-content manifest schema/state/sequence is invalid.' }
@@ -1077,7 +1145,7 @@ function Invoke-KxCraftContentManifest([string]$MinecraftDirectory, [object]$Man
     $resourcepacks = $Manifest.components.resourcepacks
     foreach ($component in @(@{Name='config';Value=$config}, @{Name='resourcepacks';Value=$resourcepacks})) {
         $name = [string]$component.Name; $value = $component.Value
-        if (@($value.PSObject.Properties.Name).Count -ne 2 -or @($value.PSObject.Properties.Name | Where-Object { $_ -cnotin @('revision', 'entries') }).Count -gt 0) { throw "Unexpected metadata in $name component." }
+        if (!(Test-KxJsonHasProperties $value @('revision','entries')) -or $value.entries -isnot [Array] -or @($value.PSObject.Properties.Name).Count -ne 2 -or @($value.PSObject.Properties.Name | Where-Object { $_ -cnotin @('revision', 'entries') }).Count -gt 0) { throw "Unexpected metadata in $name component." }
         $revision = [string]$value.revision
         if ($revision -cnotmatch '^r(?:0|[1-9][0-9]{0,8})$') { throw "Invalid $name revision." }
         $entries = @($value.entries)
