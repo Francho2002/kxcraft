@@ -3,6 +3,6 @@ filename = "create-military-integration-0.1.0-dev.jar"
 side = "client"
 
 [download]
-url = "https://raw.githubusercontent.com/Francho2002/kxcraft/8059b7e8c502a64c8e106cc054913b6b222e9c43/binaries/mods/1.0.12/create-military-integration-0.1.0-dev.jar"
+url = "https://raw.githubusercontent.com/Francho2002/kxcraft/2c0785315fb735ef86dac464f600b79b31721c97/binaries/mods/1.0.24/create-military-integration-0.1.0-dev.jar"
 hash-format = "sha256"
-hash = "d730eea48dc354283de43e3d988a43b5e010d473d3d6d5e8de7ce83a61457fe0"
+hash = "433a42d15260fffae1e42832b3f44ceb1174870543a285a579f0dd643c9ea244"
