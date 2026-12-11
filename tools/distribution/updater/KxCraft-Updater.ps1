@@ -37,7 +37,7 @@ $script:KxContentHttpWaitMilliseconds = 0.0
 $script:KxLocalIntegrityVerificationMilliseconds = 0.0
 $script:KxPrelaunchStartUtc = [DateTime]::UtcNow.AddMilliseconds(-[Math]::Max(0, $BootstrapElapsedMilliseconds))
 $script:KxPrelaunchRunId = if ($BootstrapRunId -match '^[0-9a-fA-F]{32}$') { $BootstrapRunId.ToLowerInvariant() } else { [Guid]::NewGuid().ToString('N') }
-$script:KxUpdaterVersion = '1.0.7'
+$script:KxUpdaterVersion = '1.0.8'
 $script:KxBootstrapManifestCacheReady = $false
 $script:KxCurrentStage = 'startup'
 $script:KxCurrentRemoteContext = [pscustomobject]@{ Stage = 'startup'; Url = '(not applicable)' }
@@ -84,9 +84,9 @@ function Write-KxUpdaterFailureReport([string]$Message) {
         $stage = if ($context -and $context.Stage) { [string]$context.Stage } else { [string]$script:KxCurrentStage }
         $url = if ($context -and $context.Url) { [string]$context.Url } else { '(not applicable)' }
         $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-dd_HH.mm.ss.fff')
-        $path = Join-Path $directory ("kxcraft-updater-1.0.7-$stamp.txt")
+        $path = Join-Path $directory ("kxcraft-updater-1.0.8-$stamp.txt")
         $lines = @(
-            'KxCraft Updater 1.0.7 pre-launch failure',
+            'KxCraft Updater 1.0.8 pre-launch failure',
             ('UTC: ' + [DateTime]::UtcNow.ToString('o')),
             'Minecraft launch: BLOCKED',
             ('Stage: ' + (ConvertTo-KxReportSafeText $stage)),
@@ -223,6 +223,82 @@ function Assert-KxCraftImmutableShaderUrl([string]$Url, [string]$Relative, [stri
     if (!$match.Success -or $match.Groups['filename'].Value -cne $Filename) {
         throw "Modrinth shader source must be a version-pinned direct CDN URL whose filename matches Packwiz metadata: $Relative"
     }
+}
+
+function Assert-KxCraftImmutablePaxiResourcePackUrl([string]$Url, [string]$Relative, [string]$Filename) {
+    $downloadUrl = $null
+    if (![Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$downloadUrl)) { throw "Invalid Paxi resource-pack URL: $Relative" }
+    if ($downloadUrl.Scheme -cne 'https' -or !$downloadUrl.IsDefaultPort -or
+        ![string]::IsNullOrEmpty($downloadUrl.UserInfo) -or ![string]::IsNullOrEmpty($downloadUrl.Query) -or
+        ![string]::IsNullOrEmpty($downloadUrl.Fragment)) {
+        throw "Paxi resource-pack URL must be clean HTTPS without credentials, query, or fragment: $Relative"
+    }
+    Test-KxManagedRelativePath ("config/paxi/resourcepacks/" + $Filename)
+    $path = [Uri]::UnescapeDataString($downloadUrl.AbsolutePath)
+    switch ($downloadUrl.Host) {
+        'cdn.modrinth.com' {
+            if ($path -cnotmatch '^/data/[A-Za-z0-9_-]+/versions/[A-Za-z0-9_-]+/[^/]+\.zip$') {
+                throw "Modrinth resource pack must use a version-pinned direct CDN ZIP URL: $Relative"
+            }
+        }
+        { $_ -in @('edge.forgecdn.net','mediafilez.forgecdn.net') } {
+            if ($path -cnotmatch '^/files/[0-9]{1,4}/[0-9]{1,4}/[^/]+\.zip$') {
+                throw "CurseForge resource pack must use a file-ID-pinned direct CDN ZIP URL: $Relative"
+            }
+        }
+        'raw.githubusercontent.com' {
+            $pathMatch = [regex]::Match($path, '^/Francho2002/kxcraft/[0-9a-fA-F]{40}/distribution-v1/updater/content/payloads/paxi/resourcepacks/(?<filename>[^/]+\.zip)$')
+            if (!$pathMatch.Success -or $pathMatch.Groups['filename'].Value -cne $Filename) {
+                throw "KxCraft resource-pack source must be an immutable full-commit raw URL with a matching filename: $Relative"
+            }
+        }
+        default { throw "Paxi resource-pack source host is not allowed: $($downloadUrl.Host)" }
+    }
+}
+
+function Get-KxCraftPackwizPaxiResourcePackMetadata([byte[]]$MetadataBytes, [string]$Relative, [string]$ExpectedMetadataSha256) {
+    if ($Relative -cnotmatch '^config/paxi/resourcepacks/[^/]+\.zip\.pw\.toml$') {
+        throw "Paxi resource-pack metafile path is outside the supported Packwiz contract: $Relative"
+    }
+    if ($ExpectedMetadataSha256 -cnotmatch '^[0-9a-fA-F]{64}$' -or
+        (Get-Sha256Bytes $MetadataBytes) -cne $ExpectedMetadataSha256.ToLowerInvariant()) {
+        throw "Paxi resource-pack metadata SHA-256 mismatch: $Relative"
+    }
+    $metadataText = Get-StrictUtf8 $MetadataBytes
+    if ($metadataText -match '(?im)^\[update\]') { throw "Marketplace update sources are not allowed in Paxi resource-pack metadata: $Relative" }
+    $downloadMatch = [regex]::Matches($metadataText, '(?m)^\[download\]\s*$')
+    if ($downloadMatch.Count -ne 1) { throw "Paxi resource-pack metadata must have exactly one [download] section: $Relative" }
+    $downloadStart = $downloadMatch[0].Index + $downloadMatch[0].Length
+    $rootText = $metadataText.Substring(0, $downloadMatch[0].Index)
+    $downloadText = $metadataText.Substring($downloadStart)
+    foreach ($field in @('name','filename','side')) {
+        if ([regex]::Matches($rootText, '(?m)^' + [regex]::Escape($field) + '\s*=').Count -ne 1) {
+            throw "Paxi resource-pack metadata must contain exactly one root '$field' value: $Relative"
+        }
+    }
+    foreach ($field in @('url','hash-format','hash')) {
+        if ([regex]::Matches($downloadText, '(?m)^' + [regex]::Escape($field) + '\s*=').Count -ne 1) {
+            throw "Paxi resource-pack metadata must contain exactly one [download] '$field' value: $Relative"
+        }
+    }
+    $name = Get-TomlString $rootText 'name'
+    if ([string]::IsNullOrWhiteSpace($name) -or $name.Length -gt 160) { throw "Paxi resource-pack metadata has an invalid name: $Relative" }
+    if ((Get-TomlString $rootText 'side') -cne 'client') { throw "Paxi resource-pack metadata must be client-only: $Relative" }
+    $filename = Get-TomlString $rootText 'filename'
+    Test-KxManagedRelativePath ("config/paxi/resourcepacks/" + $filename)
+    if ($Relative -cne "config/paxi/resourcepacks/$filename.pw.toml") {
+        throw "Paxi resource-pack filename does not match its Packwiz metafile path: $Relative"
+    }
+    $url = Get-TomlString $downloadText 'url'
+    Assert-KxCraftImmutablePaxiResourcePackUrl $url $Relative $filename
+    $hashFormat = Get-TomlString $downloadText 'hash-format'
+    $hash = Get-TomlString $downloadText 'hash'
+    if (($hashFormat -ceq 'sha256' -and $hash -cnotmatch '^[0-9a-fA-F]{64}$') -or
+        ($hashFormat -ceq 'sha512' -and $hash -cnotmatch '^[0-9a-fA-F]{128}$') -or
+        $hashFormat -cnotin @('sha256','sha512')) {
+        throw "Paxi resource-pack metadata must pin the ZIP with SHA-256 or SHA-512: $Relative"
+    }
+    return [pscustomobject]@{ Name=$name; Filename=$filename; Url=$url; HashFormat=$hashFormat; Hash=$hash.ToLowerInvariant() }
 }
 
 function Get-KxCraftPackwizShaderMetadata([byte[]]$MetadataBytes, [string]$Relative, [string]$ExpectedMetadataSha256) {
@@ -561,15 +637,16 @@ function Get-Sha512File([string]$Path) {
     finally { $stream.Dispose(); $sha.Dispose() }
 }
 
-function Get-KxSha256ForPackwizSha512([string]$Url, [string]$ExpectedSha512, [string]$Relative, [string]$Filename) {
-    Assert-KxCraftImmutableModUrl $Url $Relative $Filename
+function Get-KxSha256ForPackwizSha512([string]$Url, [string]$ExpectedSha512, [string]$Relative, [string]$Filename, [ValidateSet('mod','paxi-resourcepack')][string]$Kind = 'mod') {
+    if ($Kind -ceq 'paxi-resourcepack') { Assert-KxCraftImmutablePaxiResourcePackUrl $Url $Relative $Filename }
+    else { Assert-KxCraftImmutableModUrl $Url $Relative $Filename }
     $request = [Net.HttpWebRequest]::Create([Uri]$Url)
     $request.Method = 'GET'
     $request.AllowAutoRedirect = $false
     $request.ProtocolVersion = [Version]'1.1'
     $request.Timeout = 30000
     $request.ReadWriteTimeout = 30000
-    $request.UserAgent = 'KxCraft-Updater/1.0.5'
+    $request.UserAgent = 'KxCraft-Updater/1.0.8'
     $expectedUri = [Uri]$Url
     $response = $null
     $input = $null
@@ -658,6 +735,8 @@ function Test-KxCraftManifestDownloadUris([string]$MinecraftDirectory, [Uri]$Pac
     $managedFiles = @{}
     $managedUrls = @{}
     $shaderPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $paxiResourcePackPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $paxiResourcePackCount = 0
     $officialShaderName = ''
     $officialMarkerCount = 0
     foreach ($block in (Get-TomlBlocks $indexText)) {
@@ -677,6 +756,31 @@ function Test-KxCraftManifestDownloadUris([string]$MinecraftDirectory, [Uri]$Pac
                 [void]$shaderPaths.Add($installedRelative)
                 $managedFiles[$installedRelative] = $shaderMetadata.Sha256
                 $managedUrls[$installedRelative] = $shaderMetadata.Url
+                continue
+            }
+            if ($relative -cmatch '^config/paxi/resourcepacks/[^/]+\.zip\.pw\.toml$') {
+                if ($block -match '(?m)^preserve\s*=\s*true\s*$') { throw "Packwiz Paxi resource-pack metadata must be updater-managed, not preserved: $relative" }
+                $metadataUri = Get-RelativeUri $indexUri $relative
+                $metadataBytes = Get-RemoteBytes -Uri $metadataUri -Phase ("preflight.paxi-resourcepack-metafile:$relative")
+                $paxiMetadata = Get-KxCraftPackwizPaxiResourcePackMetadata $metadataBytes $relative $hash
+                $installedRelative = 'config/paxi/resourcepacks/' + $paxiMetadata.Filename
+                if ($paxiResourcePackCount -ge 128) { throw 'Packwiz Paxi resource-pack inventory exceeds the supported limit.' }
+                if (!$paxiResourcePackPaths.Add($installedRelative) -or $managedFiles.ContainsKey($installedRelative)) { throw "Duplicate managed Paxi resource-pack path: $installedRelative" }
+                $managedSha256 = $null
+                if ($paxiMetadata.HashFormat -ceq 'sha256') {
+                    $managedSha256 = $paxiMetadata.Hash
+                } else {
+                    $localPack = Get-LocalPath $MinecraftDirectory $installedRelative
+                    Assert-KxManagedParentDirectories $MinecraftDirectory $installedRelative
+                    if ((Test-Path -LiteralPath $localPack -PathType Leaf) -and (Get-Sha512File $localPack) -ceq $paxiMetadata.Hash) {
+                        $managedSha256 = Get-Sha256File $localPack
+                    } else {
+                        $managedSha256 = Get-KxSha256ForPackwizSha512 $paxiMetadata.Url $paxiMetadata.Hash $relative $paxiMetadata.Filename 'paxi-resourcepack'
+                    }
+                }
+                $managedFiles[$installedRelative] = $managedSha256
+                $managedUrls[$installedRelative] = $paxiMetadata.Url
+                $paxiResourcePackCount++
                 continue
             }
             if ($relative -notmatch '^mods/[^/]+\.pw\.toml$') { throw "Non-mod metafile in client manifest: $relative" }
@@ -732,6 +836,18 @@ function Test-KxCraftManifestDownloadUris([string]$MinecraftDirectory, [Uri]$Pac
             $managedUrls[$relative] = (Get-RelativeUri $indexUri $relative).AbsoluteUri
             continue
         }
+        if ($relative -cmatch '^config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip$') {
+            if ($block -match '(?m)^preserve\s*=\s*true\s*$' -or $block -match '(?m)^hash-format\s*=\s*"(?!sha256")[^"]+"\s*$') {
+                throw "Packwiz direct Paxi resource pack must use managed index SHA-256 semantics: $relative"
+            }
+            if ($paxiResourcePackCount -ge 128 -or !$paxiResourcePackPaths.Add($relative) -or $managedFiles.ContainsKey($relative)) {
+                throw "Duplicate or excessive Packwiz Paxi resource-pack path: $relative"
+            }
+            $managedFiles[$relative] = $hash.ToLowerInvariant()
+            $managedUrls[$relative] = (Get-RelativeUri $indexUri $relative).AbsoluteUri
+            $paxiResourcePackCount++
+            continue
+        }
         if ($relative -match '^mods/[^/]+\.jar$' -and $block -match '(?m)^preserve\s*=\s*true\s*$') {
             $managedFiles[$relative] = $hash.ToLowerInvariant()
             $managedUrls[$relative] = '(preseeded local file; Packwiz does not download it)'
@@ -742,7 +858,7 @@ function Test-KxCraftManifestDownloadUris([string]$MinecraftDirectory, [Uri]$Pac
     }
     if ($modCount -lt 1 -or $modCount -gt 512) { throw "Packwiz client mod inventory has an invalid size: $modCount." }
     if ($officialMarkerCount -ne 1 -or $shaderPaths.Count -lt 1 -or !$shaderPaths.Contains('shaderpacks/' + $officialShaderName)) { throw 'Packwiz must provide one official-shader marker that names exactly one managed shaderpack ZIP.' }
-    return [pscustomobject]@{ ModCount = $modCount; ModMetafiles = @((Get-TomlBlocks $indexText) | Where-Object { (Get-TomlString $_ 'file') -match '^mods/[^/]+\.pw\.toml$' }).Count; ShaderMetafiles = @((Get-TomlBlocks $indexText) | Where-Object { (Get-TomlString $_ 'file') -match '^shaderpacks/[^/]+\.zip\.pw\.toml$' }).Count; PackTomlSha256 = (Get-Sha256Bytes $packBytes); PackIndexUri=$indexUri; ManagedFiles = $managedFiles; ManagedUrls=$managedUrls; OfficialShaderName=$officialShaderName; ShaderCount=$shaderPaths.Count }
+    return [pscustomobject]@{ ModCount = $modCount; ModMetafiles = @((Get-TomlBlocks $indexText) | Where-Object { (Get-TomlString $_ 'file') -match '^mods/[^/]+\.pw\.toml$' }).Count; ShaderMetafiles = @((Get-TomlBlocks $indexText) | Where-Object { (Get-TomlString $_ 'file') -match '^shaderpacks/[^/]+\.zip\.pw\.toml$' }).Count; PaxiResourcePackMetafiles=@((Get-TomlBlocks $indexText) | Where-Object { (Get-TomlString $_ 'file') -cmatch '^config/paxi/resourcepacks/[^/]+\.zip\.pw\.toml$' }).Count; PaxiResourcePackCount=$paxiResourcePackCount; PackTomlSha256 = (Get-Sha256Bytes $packBytes); PackIndexUri=$indexUri; ManagedFiles = $managedFiles; ManagedUrls=$managedUrls; OfficialShaderName=$officialShaderName; ShaderCount=$shaderPaths.Count }
 }
 
 function Test-KxCraftPack([string]$MinecraftDirectory, [Uri]$PackUri) {
@@ -769,6 +885,8 @@ function Test-KxCraftPack([string]$MinecraftDirectory, [Uri]$PackUri) {
     $seenModPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $seenPackPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $shaderPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $paxiResourcePackPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $paxiResourcePackCount = 0
     $officialShaderName = ''
     $officialMarkerCount = 0
 
@@ -794,6 +912,32 @@ function Test-KxCraftPack([string]$MinecraftDirectory, [Uri]$PackUri) {
                 if ($actualShaderHash -cne $shaderMetadata.Sha256) { throw "Installed shaderpack failed its metadata SHA-256: $installedRelative" }
                 [void]$shaderPaths.Add($installedRelative)
                 $managedFiles[$installedRelative] = $actualShaderHash
+                continue
+            }
+            if ($relative -cmatch '^config/paxi/resourcepacks/[^/]+\.zip\.pw\.toml$') {
+                if ($block -match '(?m)^preserve\s*=\s*true\s*$') { throw "Packwiz Paxi resource-pack metadata must be updater-managed, not preserved: $relative" }
+                $metadataUri = Get-RelativeUri $indexUri $relative
+                $metadataBytes = Get-RemoteBytes -Uri $metadataUri -Phase ("post-packwiz.paxi-resourcepack-metafile:$relative")
+                $paxiMetadata = Get-KxCraftPackwizPaxiResourcePackMetadata $metadataBytes $relative $expectedHash
+                $installedRelative = 'config/paxi/resourcepacks/' + $paxiMetadata.Filename
+                if ($paxiResourcePackCount -ge 128 -or !$paxiResourcePackPaths.Add($installedRelative) -or $managedFiles.ContainsKey($installedRelative)) {
+                    throw "Duplicate or excessive Packwiz Paxi resource-pack path: $installedRelative"
+                }
+                Test-KxManagedRelativePath $installedRelative
+                Assert-KxManagedParentDirectories $MinecraftDirectory $installedRelative
+                $installedPath = Get-LocalPath $MinecraftDirectory $installedRelative
+                if (!(Test-Path -LiteralPath $installedPath -PathType Leaf)) { throw "Packwiz left required Paxi resource pack missing: $installedRelative" }
+                $resourcePackItem = Get-Item -LiteralPath $installedPath -Force
+                if (($resourcePackItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Packwiz Paxi resource pack became a reparse point: $installedRelative" }
+                $actualResourcePackHash = Get-Sha256File $installedPath
+                if ($paxiMetadata.HashFormat -ceq 'sha256' -and $actualResourcePackHash -cne $paxiMetadata.Hash) {
+                    throw "Installed Paxi resource pack failed its metadata SHA-256: $installedRelative"
+                }
+                if ($paxiMetadata.HashFormat -ceq 'sha512' -and (Get-Sha512File $installedPath) -cne $paxiMetadata.Hash) {
+                    throw "Installed Paxi resource pack failed its metadata SHA-512: $installedRelative"
+                }
+                $managedFiles[$installedRelative] = $actualResourcePackHash.ToLowerInvariant()
+                $paxiResourcePackCount++
                 continue
             }
             if ($relative -notmatch '^mods/[^/]+\.pw\.toml$') { throw "Non-mod metafile in client manifest: $relative" }
@@ -854,6 +998,26 @@ function Test-KxCraftPack([string]$MinecraftDirectory, [Uri]$PackUri) {
             continue
         }
 
+        if ($relative -cmatch '^config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip$') {
+            if ($block -match '(?m)^preserve\s*=\s*true\s*$' -or $block -match '(?m)^hash-format\s*=\s*"(?!sha256")[^"]+"\s*$') {
+                throw "Packwiz direct Paxi resource pack must use managed index SHA-256 semantics: $relative"
+            }
+            if ($paxiResourcePackCount -ge 128 -or !$paxiResourcePackPaths.Add($relative) -or $managedFiles.ContainsKey($relative)) {
+                throw "Duplicate or excessive Packwiz Paxi resource-pack path: $relative"
+            }
+            Test-KxManagedRelativePath $relative
+            Assert-KxManagedParentDirectories $MinecraftDirectory $relative
+            $resourcePackPath = Get-LocalPath $MinecraftDirectory $relative
+            if (!(Test-Path -LiteralPath $resourcePackPath -PathType Leaf)) { throw "Packwiz left required Paxi resource pack missing: $relative" }
+            $resourcePackItem = Get-Item -LiteralPath $resourcePackPath -Force
+            if (($resourcePackItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Packwiz Paxi resource pack became a reparse point: $relative" }
+            $actualResourcePackHash = Get-Sha256File $resourcePackPath
+            if ($actualResourcePackHash -cne $expectedHash.ToLowerInvariant()) { throw "Installed Paxi resource pack failed index SHA-256 verification: $relative" }
+            $managedFiles[$relative] = $actualResourcePackHash
+            $paxiResourcePackCount++
+            continue
+        }
+
         if ($relative -notmatch '^mods/[^/]+\.jar$' -or $block -notmatch '(?m)^preserve\s*=\s*true\s*$') {
             throw "Non-downloadable mod must be a locally seeded JAR marked preserve=true: $relative"
         }
@@ -868,7 +1032,7 @@ function Test-KxCraftPack([string]$MinecraftDirectory, [Uri]$PackUri) {
 
     if ($expectedMods.Count -lt 1 -or $expectedMods.Count -gt 512) { throw "Post-update client mod count is invalid: $($expectedMods.Count)." }
     if ($officialMarkerCount -ne 1 -or $shaderPaths.Count -lt 1 -or !$shaderPaths.Contains('shaderpacks/' + $officialShaderName)) { throw 'Packwiz must provide one official-shader marker that names exactly one installed managed shaderpack.' }
-    return [pscustomobject]@{ ManagedFiles = $managedFiles; PackTomlSha256 = $packTomlSha256; ModCount = $expectedMods.Count; OfficialShaderName=$officialShaderName; ShaderCount=$shaderPaths.Count }
+    return [pscustomobject]@{ ManagedFiles = $managedFiles; PackTomlSha256 = $packTomlSha256; ModCount = $expectedMods.Count; OfficialShaderName=$officialShaderName; ShaderCount=$shaderPaths.Count; PaxiResourcePackCount=$paxiResourcePackCount }
 }
 
 function ConvertFrom-KxGzipBase64([string]$Value, [int]$MaximumBytes) {
@@ -986,8 +1150,12 @@ function Test-KxFastState([string]$MinecraftDirectory, [string]$PackSha256, [int
     if ($fast.schemaVersion -ne 1 -or $fast.complete -ne $true -or [string]$fast.packTomlSha256 -cne $PackSha256 -or [int]$fast.modCount -ne $ExpectedModCount) {
         return [pscustomobject]@{ Valid=$false; Reason='cached release pin or schema changed' }
     }
-    if (!(Test-KxJsonHasProperties $fast @('officialShaderName','shaderCount'))) {
-        return [pscustomobject]@{ Valid=$false; Reason='complete-install receipt predates Packwiz shader management and requires migration' }
+    if (!(Test-KxJsonHasProperties $fast @('officialShaderName','shaderCount','paxiResourcePackCount'))) {
+        return [pscustomobject]@{ Valid=$false; Reason='complete-install receipt predates Packwiz resource-pack management and requires migration' }
+    }
+    $receiptPaxiCount = 0
+    if (![int]::TryParse([string]$fast.paxiResourcePackCount,[ref]$receiptPaxiCount) -or $receiptPaxiCount -lt 0 -or $receiptPaxiCount -gt 128) {
+        return [pscustomobject]@{ Valid=$false; Reason='complete-install receipt has an invalid Paxi resource-pack count' }
     }
     $managed = Get-KxManagedFileState $root $PackTomlUrl
     $entries = @($fast.files)
@@ -1005,6 +1173,7 @@ function Test-KxFastState([string]$MinecraftDirectory, [string]$PackSha256, [int
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $seenModCount = 0
     $seenShaderCount = 0
+    $seenPaxiResourcePackCount = 0
     foreach ($entry in $entries) {
         if (!(Test-KxJsonHasProperties $entry @('path','sha256','length','lastWriteUtcTicks'))) {
             return [pscustomobject]@{ Valid=$false; Reason='fast-state receipt contains an incomplete file record' }
@@ -1016,7 +1185,8 @@ function Test-KxFastState([string]$MinecraftDirectory, [string]$PackSha256, [int
         $isMod = $relative -match '^mods/[^/]+\.jar$'
         $isShader = $relative -match '^shaderpacks/[^/]+\.zip$'
         $isMarker = $relative -ceq 'config/kxcraft-official-shader.txt'
-        if ((!$isMod -and !$isShader -and !$isMarker) -or !$seen.Add($relative) -or $hash -notmatch '^[0-9a-f]{64}$' -or
+        $isPaxiResourcePack = $relative -cmatch '^config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip$'
+        if ((!$isMod -and !$isShader -and !$isMarker -and !$isPaxiResourcePack) -or !$seen.Add($relative) -or $hash -notmatch '^[0-9a-f]{64}$' -or
             ![long]::TryParse([string]$entry.length, [ref]$length) -or $length -lt 1 -or
             ![long]::TryParse([string]$entry.lastWriteUtcTicks, [ref]$ticks) -or $ticks -lt 1 -or
             !$managed.Files.ContainsKey($relative) -or [string]$managed.Files[$relative] -cne $hash) {
@@ -1024,6 +1194,8 @@ function Test-KxFastState([string]$MinecraftDirectory, [string]$PackSha256, [int
         }
         if ($isMod) { $seenModCount++ }
         if ($isShader) { $seenShaderCount++ }
+        if ($isPaxiResourcePack) { $seenPaxiResourcePackCount++ }
+        Assert-KxManagedParentDirectories $root $relative
         $path = Get-LocalPath $root $relative
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return [pscustomobject]@{ Valid=$false; Reason="managed Packwiz file is missing: $relative" } }
         $item = Get-Item -LiteralPath $path -Force
@@ -1031,14 +1203,14 @@ function Test-KxFastState([string]$MinecraftDirectory, [string]$PackSha256, [int
         if ([long]$item.Length -ne $length -or [long]$item.LastWriteTimeUtc.Ticks -ne $ticks) {
             return [pscustomobject]@{ Valid=$false; Reason="managed Packwiz file stat changed: $relative" }
         }
-        if (($VerifyHashes -or $isShader -or $isMarker) -and ((Get-Sha256File $path) -cne $hash)) {
+        if (($VerifyHashes -or $isShader -or $isMarker -or $isPaxiResourcePack) -and ((Get-Sha256File $path) -cne $hash)) {
             return [pscustomobject]@{ Valid=$false; Reason="managed Packwiz file hash changed: $relative" }
         }
     }
-    if ($seenModCount -ne $ExpectedModCount -or $seenShaderCount -ne [int]$fast.shaderCount) {
-        return [pscustomobject]@{ Valid=$false; Reason='fast-state mod/shader count does not match its inventory' }
+    if ($seenModCount -ne $ExpectedModCount -or $seenShaderCount -ne [int]$fast.shaderCount -or $seenPaxiResourcePackCount -ne $receiptPaxiCount) {
+        return [pscustomobject]@{ Valid=$false; Reason='fast-state mod/shader/Paxi resource-pack counts do not match its inventory' }
     }
-    return [pscustomobject]@{ Valid=$true; Reason='signed release pin, managed ownership and files match'; Files=$managed.Files; OfficialShaderName=[string]$fast.officialShaderName; ShaderCount=$seenShaderCount }
+    return [pscustomobject]@{ Valid=$true; Reason='signed release pin, managed ownership and files match'; Files=$managed.Files; OfficialShaderName=[string]$fast.officialShaderName; ShaderCount=$seenShaderCount; PaxiResourcePackCount=$seenPaxiResourcePackCount }
 }
 
 function Write-KxUpdaterAtomicJson([string]$Path, [object]$Value) {
@@ -1051,12 +1223,15 @@ function Write-KxUpdaterAtomicJson([string]$Path, [object]$Value) {
 function Write-KxFastState([string]$MinecraftDirectory, [string]$PackSha256, [int]$ModCount, [hashtable]$ManagedFiles, [string]$OfficialShaderName) {
     $modFileCount = @($ManagedFiles.Keys | Where-Object { [string]$_ -match '^mods/[^/]+\.jar$' }).Count
     $shaderFileCount = @($ManagedFiles.Keys | Where-Object { [string]$_ -match '^shaderpacks/[^/]+\.zip$' }).Count
+    $paxiResourcePackCount = @($ManagedFiles.Keys | Where-Object { [string]$_ -cmatch '^config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip$' }).Count
     if ($modFileCount -ne $ModCount -or $shaderFileCount -lt 1 -or $shaderFileCount -gt 32) { throw 'Cannot mark the installation complete: managed mod/shader counts differ from the Packwiz inventory.' }
+    if ($paxiResourcePackCount -gt 128) { throw 'Cannot mark the installation complete: Paxi resource-pack count exceeds the supported limit.' }
     $actualOfficial = Get-KxOfficialShaderFromFiles $MinecraftDirectory $ManagedFiles
     if ($actualOfficial -cne (Get-KxOfficialShaderName $OfficialShaderName)) { throw 'Cannot mark the installation complete: the official-shader marker does not match its Packwiz index.' }
     $files = [Collections.Generic.List[object]]::new()
     foreach ($relative in @($ManagedFiles.Keys | Sort-Object)) {
-        if ($relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') { throw "Unsafe Packwiz path while writing fast-state receipt: $relative" }
+        if ($relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$') { throw "Unsafe Packwiz path while writing fast-state receipt: $relative" }
+        Assert-KxManagedParentDirectories $MinecraftDirectory ([string]$relative)
         $path = Get-LocalPath $MinecraftDirectory $relative
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Cannot mark installation complete; required Packwiz file is missing: $relative" }
         $item = Get-Item -LiteralPath $path -Force
@@ -1065,7 +1240,7 @@ function Write-KxFastState([string]$MinecraftDirectory, [string]$PackSha256, [in
         if ($hash -cne [string]$ManagedFiles[$relative]) { throw "Cannot mark a changed Packwiz file as complete: $relative" }
         $files.Add([ordered]@{ path=$relative; sha256=$hash; length=[long]$item.Length; lastWriteUtcTicks=[long]$item.LastWriteTimeUtc.Ticks })
     }
-    $state = [ordered]@{ schemaVersion=1; complete=$true; packTomlSha256=$PackSha256; modCount=$ModCount; shaderCount=$shaderFileCount; officialShaderName=$actualOfficial; files=@($files.ToArray()); verifiedAtUtc=[DateTime]::UtcNow.ToString('o') }
+    $state = [ordered]@{ schemaVersion=1; complete=$true; packTomlSha256=$PackSha256; modCount=$ModCount; shaderCount=$shaderFileCount; paxiResourcePackCount=$paxiResourcePackCount; officialShaderName=$actualOfficial; files=@($files.ToArray()); verifiedAtUtc=[DateTime]::UtcNow.ToString('o') }
     Write-KxUpdaterAtomicJson (Get-LocalPath $MinecraftDirectory $script:KxFastStateRelativePath) $state
 }
 
@@ -1204,7 +1379,7 @@ function Install-KxBootstrapMigration([string]$MinecraftDirectory) {
         if ($currentHash -cnotin @($script:KxPublishedBootstrapSha256,$script:KxPreviousMigratedBootstrapSha256)) { Write-Warning 'Bootstrap migration skipped because the installed script is locally customized; its bytes were preserved.'; return $false }
         if (!$script:KxBootstrapManifestCacheReady) { Write-Warning 'Bootstrap migration skipped because no authenticated current release manifest was cached; the existing Bootstrap remains intact.'; return $false }
         $temporary = $path + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
-        $backup = $path + '.pre-updater-1.0.7.' + [Guid]::NewGuid().ToString('N') + '.bak'
+        $backup = $path + '.pre-updater-1.0.8.' + [Guid]::NewGuid().ToString('N') + '.bak'
         try {
             [IO.File]::WriteAllBytes($temporary,$bytes)
             [IO.File]::Replace($temporary,$path,$backup,$true)
@@ -1281,9 +1456,13 @@ function New-KxPackwizTransaction([string]$MinecraftDirectory, [hashtable]$Curre
     foreach($relative in @($previous.Files.Keys)) { [void]$oldPaths.Add([string]$relative) }
     foreach($relative in @($packwizPrevious.Keys)) { [void]$oldPaths.Add([string]$relative) }
     foreach($relative in @($CurrentFiles.Keys)) {
-        if ([string]$relative -notmatch '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$' -or $oldPaths.Contains([string]$relative)) { continue }
-        $unownedShader = Get-LocalPath $root ([string]$relative)
-        if (Test-Path -LiteralPath $unownedShader) { [void]$oldPaths.Add([string]$relative) }
+        if ([string]$relative -notmatch '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$' -or $oldPaths.Contains([string]$relative)) { continue }
+        Assert-KxManagedParentDirectories $root ([string]$relative)
+        $unownedAsset = Get-LocalPath $root ([string]$relative)
+        if (Test-Path -LiteralPath $unownedAsset -PathType Leaf) {
+            if ([string]$relative -cmatch '^config/paxi/resourcepacks/' -and (Get-Sha256File $unownedAsset) -cne [string]$CurrentFiles[$relative]) { continue }
+            [void]$oldPaths.Add([string]$relative)
+        }
     }
     $modBackups = [Collections.Generic.List[object]]::new()
     $missingOldFiles = [Collections.Generic.List[object]]::new()
@@ -1298,6 +1477,9 @@ function New-KxPackwizTransaction([string]$MinecraftDirectory, [hashtable]$Curre
         if ($packwizPrevious.ContainsKey($relative)) { [void]$knownHashes.Add([string]$packwizPrevious[$relative]) }
         if ($relative -match '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$' -and $CurrentFiles.ContainsKey($relative) -and (Test-Path -LiteralPath $source -PathType Leaf)) {
             [void]$knownHashes.Add((Get-Sha256File $source))
+        } elseif ($relative -cmatch '^config/paxi/resourcepacks/' -and $CurrentFiles.ContainsKey($relative) -and (Test-Path -LiteralPath $source -PathType Leaf)) {
+            $candidateHash = Get-Sha256File $source
+            if ($candidateHash -ceq [string]$CurrentFiles[$relative]) { [void]$knownHashes.Add($candidateHash) }
         }
         if (!(Test-Path -LiteralPath $source)) {
             $newHash = if ($CurrentFiles.ContainsKey($relative)) { [string]$CurrentFiles[$relative] } else { '' }
@@ -1420,7 +1602,8 @@ function Restore-KxPackwizTransaction([string]$MinecraftDirectory) {
     foreach($entry in $assetBackups) {
         if (!(Test-KxJsonHasProperties $entry @('path','sha256','backupRelative','length','lastWriteUtcTicks'))) { throw 'Rollback metadata contains an incomplete shader asset backup.' }
         $relative = [string]$entry.path
-        if ($relative -notmatch '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$' -or [string]$entry.sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Rollback metadata contains an unsafe shader asset path or hash.' }
+        if ($relative -notmatch '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$' -or [string]$entry.sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Rollback metadata contains an unsafe Packwiz asset path or hash.' }
+        Assert-KxManagedParentDirectories $root $relative
         $backupRelative = [string]$entry.backupRelative
         if ($backupRelative -cne ('assets/' + $relative)) { throw 'Rollback metadata contains an invalid shader asset backup path.' }
         $backup = [IO.Path]::GetFullPath((Join-Path $transactionRoot ($backupRelative.Replace('/',[IO.Path]::DirectorySeparatorChar))))
@@ -1450,7 +1633,8 @@ function Restore-KxPackwizTransaction([string]$MinecraftDirectory) {
         if ($entry -is [string]) { throw 'Rollback metadata for a new shader asset path has no expected hash; preserving it and blocking recovery.' }
         if (!(Test-KxJsonHasProperties $entry @('path','sha256'))) { throw 'Rollback metadata contains an incomplete new shader asset record.' }
         $relative = [string]$entry.path
-        if ($relative -notmatch '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$' -or [string]$entry.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Rollback metadata contains an unsafe newly created shader asset path.' }
+        if ($relative -notmatch '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$' -or [string]$entry.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Rollback metadata contains an unsafe newly created Packwiz asset path.' }
+        Assert-KxManagedParentDirectories $root $relative
         $target = Get-LocalPath $root $relative
         if (Test-Path -LiteralPath $target) {
             if (!(Test-Path -LiteralPath $target -PathType Leaf) -or ((Get-Item -LiteralPath $target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "A personal or unsafe file occupies a new shader asset path; preserving it: $relative" }
@@ -1472,7 +1656,8 @@ function Restore-KxPackwizTransaction([string]$MinecraftDirectory) {
     foreach($entry in $assetMissingOldFiles) {
         if (!(Test-KxJsonHasProperties $entry @('path','currentSha256'))) { throw 'Rollback metadata contains an incomplete previously-missing shader asset record.' }
         $relative = [string]$entry.path
-        if ($relative -notmatch '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') { throw 'Rollback metadata contains an unsafe previously-missing shader asset path.' }
+        if ($relative -notmatch '^(?:shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$') { throw 'Rollback metadata contains an unsafe previously-missing Packwiz asset path.' }
+        Assert-KxManagedParentDirectories $root $relative
         $target = Get-LocalPath $root $relative
         if (Test-Path -LiteralPath $target) {
             if (!(Test-Path -LiteralPath $target -PathType Leaf) -or ((Get-Item -LiteralPath $target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "A personal or unsafe file occupies a previously-missing shader asset path; preserving it: $relative" }

@@ -57,8 +57,32 @@ function Get-KxManagedFileState([string]$MinecraftDirectory, [string]$PackTomlUr
 function Test-KxManagedRelativePath([string]$RelativePath) {
     if ([string]::IsNullOrWhiteSpace($RelativePath) -or $RelativePath.Contains('\') -or
         [IO.Path]::IsPathRooted($RelativePath) -or $RelativePath -match '(^|/)\.\.(/|$)' -or
-        $RelativePath -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') {
+        $RelativePath -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$') {
         throw "Unsafe managed file path: $RelativePath"
+    }
+    if ($RelativePath -match '^config/paxi/resourcepacks/(?<filename>[^/]+)$') {
+        $filename = [string]$Matches.filename
+        $baseName = [IO.Path]::GetFileNameWithoutExtension($filename)
+        if ($filename -match '[ .]$' -or $baseName -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') {
+            throw "Unsafe Windows resource-pack filename: $RelativePath"
+        }
+    }
+}
+
+function Assert-KxManagedParentDirectories([string]$MinecraftDirectory, [string]$RelativePath) {
+    if ($RelativePath -notmatch '^config/paxi/resourcepacks/[^/]+\.zip$') { return }
+    $root = [IO.Path]::GetFullPath($MinecraftDirectory)
+    $current = $root
+    foreach ($part in @('config','paxi','resourcepacks')) {
+        $current = Join-Path $current $part
+        if (!(Test-Path -LiteralPath $current)) { continue }
+        if (!(Test-Path -LiteralPath $current -PathType Container)) {
+            throw "Paxi resource-pack parent is not a directory; refusing to trust or write '$RelativePath'."
+        }
+        $item = Get-Item -LiteralPath $current -Force
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Paxi resource-pack parent is a reparse point; refusing to trust or write '$RelativePath'."
+        }
     }
 }
 
@@ -98,18 +122,19 @@ function Get-KxPackwizCachedModState([string]$MinecraftDirectory) {
         $cacheKey = [string]$entryProperty.Name
         $isMetafile = $cacheKey -match '\.pw\.toml$'
         $expectedRelative = if ($isMetafile) { [regex]::Replace($cacheKey, '\.pw\.toml$', '') } else { $cacheKey }
-        $expectedManagedPath = $expectedRelative -match '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$'
+        $expectedManagedPath = $expectedRelative -match '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$'
         $locationProperty = if ($entry -is [Management.Automation.PSCustomObject]) { $entry.PSObject.Properties['cachedLocation'] } else { $null }
         if ($null -eq $locationProperty) {
             if ($expectedManagedPath) { throw "Packwiz cache is missing cachedLocation for managed entry $cacheKey; refusing to trust ownership." }
             continue
         }
         $relative = [string]$locationProperty.Value
-        if ($relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') {
+        if ($relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$') {
             if ($expectedManagedPath) { throw "Packwiz cache path does not match its managed entry $cacheKey; refusing to trust ownership." }
             continue
         }
         Test-KxManagedRelativePath $relative
+        Assert-KxManagedParentDirectories $root $relative
         if (!$expectedManagedPath -or $relative -cne $expectedRelative) {
             throw "Packwiz cachedLocation does not match its cache key for $relative; refusing to trust ownership."
         }
@@ -178,17 +203,18 @@ function Assert-KxManagedModsBeforePackwiz([string]$MinecraftDirectory, [string]
     $allPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 
     foreach ($relative in @($previous.Files.Keys)) {
-        if ([string]$relative -match '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') { [void]$allPaths.Add([string]$relative) }
+        if ([string]$relative -match '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$') { [void]$allPaths.Add([string]$relative) }
     }
     foreach ($relative in @($packwizPrevious.Keys)) { [void]$allPaths.Add([string]$relative) }
     foreach ($relative in @($CurrentFiles.Keys)) {
         Test-KxManagedRelativePath ([string]$relative)
-        if ([string]$relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt)$') { throw "Unsupported Packwiz managed file path before update: $relative" }
+        if ([string]$relative -notmatch '^(?:mods/[^/]+\.jar|shaderpacks/[^/]+\.zip|config/kxcraft-official-shader\.txt|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$') { throw "Unsupported Packwiz managed file path before update: $relative" }
         if ([string]$CurrentFiles[$relative] -notmatch '^[0-9a-f]{64}$') { throw "Invalid current managed SHA-256: $relative" }
         [void]$allPaths.Add([string]$relative)
     }
 
     foreach ($relative in $allPaths) {
+        Assert-KxManagedParentDirectories $root ([string]$relative)
         $path = Join-Path $root ($relative.Replace('/', [IO.Path]::DirectorySeparatorChar))
         if (!(Test-Path -LiteralPath $path)) { continue }
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
@@ -214,10 +240,10 @@ function Assert-KxManagedModsBeforePackwiz([string]$MinecraftDirectory, [string]
                 # The transaction records the actual prior bytes so a failed replacement can roll back.
                 continue
             }
-            $unownedShaderTarget = ([string]$relative -match '^shaderpacks/[^/]+\.zip$') -and $hasCurrent -and !$previous.Files.ContainsKey($relative) -and !$packwizPrevious.ContainsKey($relative)
-            if ($unownedShaderTarget) {
-                # Packwiz has explicit ownership of shaderpacks. The transaction layer records this preexisting file
-                # and restores it if the Packwiz update fails; mods and configuration collisions remain protected.
+            $unownedAssetTarget = ([string]$relative -match '^(?:shaderpacks/[^/]+\.zip|config/paxi/resourcepacks/[\p{L}\p{N}][\p{L}\p{N} _().+-]{0,170}\.zip)$') -and $hasCurrent -and $actualHash -ceq [string]$CurrentFiles[$relative] -and !$previous.Files.ContainsKey($relative) -and !$packwizPrevious.ContainsKey($relative)
+            if ($unownedAssetTarget) {
+                # Packwiz has explicit ownership of shader and Paxi resource-pack targets. The transaction layer
+                # records a preexisting file only when its bytes match the current signed inventory.
                 continue
             }
             if ($hasCurrent -and !$previous.Files.ContainsKey($relative) -and !$packwizPrevious.ContainsKey($relative) -and $actualHash -cne [string]$CurrentFiles[$relative]) {
@@ -239,6 +265,7 @@ function Update-KxManagedFileState([string]$MinecraftDirectory, [string]$PackTom
 
     foreach ($relative in @($previous.Files.Keys)) {
         if ($CurrentFiles.ContainsKey($relative)) { continue }
+        Assert-KxManagedParentDirectories $root ([string]$relative)
         $path = Join-Path $root ($relative.Replace('/', [IO.Path]::DirectorySeparatorChar))
         if (!(Test-Path -LiteralPath $path)) { continue }
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
@@ -286,8 +313,8 @@ function Update-KxManagedFileState([string]$MinecraftDirectory, [string]$PackTom
     }
 }
 
-# KxCraft Updater 1.0.5 selective-content engine.
-# This is intentionally separate from Packwiz: Packwiz continues to manage mods only.
+# KxCraft Updater selective-content engine.
+# This stays separate from Packwiz's mod/shader/Paxi resource-pack asset inventory.
 
 function Get-KxContentSha256Bytes([byte[]]$Bytes) {
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -379,7 +406,7 @@ function Get-KxContentHttpsBytes([Uri]$Uri, [long]$MaximumBytes, [string]$Descri
     $request.CachePolicy = [Net.Cache.HttpRequestCachePolicy]::new([Net.Cache.HttpRequestCacheLevel]::NoCacheNoStore)
     $request.Timeout = $timeoutMilliseconds
     $request.ReadWriteTimeout = $timeoutMilliseconds
-    $request.UserAgent = 'KxCraft-Updater/1.0.7'
+    $request.UserAgent = 'KxCraft-Updater/1.0.8'
     $response = $null
     $stream = $null
     $memory = New-Object IO.MemoryStream
