@@ -88,7 +88,7 @@ function Assert-AllowedPackPath([string]$Relative, [string]$Channel) {
         'config/almostunified/unification/kxcraft_steel.json',
         'config/borninchaosoptimizer-common.toml'
     )) { return }
-    if ($subPath -cin @('config/paxi/resourcepacks/FreshAnimations-v1.11.2.zip.pw.toml','config/paxi/resourcepacks/FreshColonists-v3.0.zip.pw.toml')) { return }
+    if ($subPath -cin @('config/paxi/resourcepacks/FreshAnimations-v1.11.2.zip.pw.toml','config/paxi/resourcepacks/FreshColonists-v3.0.zip.pw.toml','config/paxi/resourcepacks/KxCraft-MineColonies-Localization-Fase03.zip.pw.toml')) { return }
     if ($subPath -ceq 'servers.dat') { return }
     throw "Unexpected public Packwiz path: $Relative"
 }
@@ -130,6 +130,10 @@ function Get-ResourcePackProvider([string]$Url, [string]$Relative) {
         'edge.forgecdn.net' {
             Assert ($decoded -ceq '/files/9060/776/FreshColonists-v3.0.zip') "Fresh Colonists URL must pin the approved CurseForge file: $Relative"
             return 'curseforge'
+        }
+        'raw.githubusercontent.com' {
+            Assert ($decoded -ceq '/Francho2002/kxcraft/819594ec712f06cd44c7d48dc61064b271105417/distribution-v1/updater/content/payloads/paxi/KxCraft-MineColonies-Localization-Fase03.zip') "MineColonies localization URL must pin the approved immutable KxCraft payload: $Relative"
+            return 'kxcraft'
         }
         default { throw "Unapproved resource-pack source host $($uri.Host): $Relative" }
     }
