@@ -366,11 +366,6 @@ hash = "3b7b82ea2bd3cd596584b5c647399014a386bbc601c8b3505928283b7da1243a"
 metafile = true
 
 [[files]]
-file = "mods/create-military-integration-0.1.0-dev.jar.pw.toml"
-hash = "61837d09f2a9b6ef187a548556992986022e39f54d41bd568e87d4aeae4fa79f"
-metafile = true
-
-[[files]]
 file = "mods/create-new-age-1.2.0+neoforge-mc1.21.1.jar.pw.toml"
 hash = "d55c9a6dbeb7b018a47fad87dcbf2c6b9e78e6ab2e293790c4cf298e1a71fc3d"
 metafile = true
