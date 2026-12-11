@@ -1150,3 +1150,25 @@ metafile = true
 file = "config/kxcraft-official-shader.txt"
 hash-format = "sha256"
 hash = "9ebbd2e4fcc168ab5cefa9137e88c39f233800b70de6165c9dce40a8ba2c8927"
+
+[[files]]
+file = "mods/entity_model_features-3.3.16-1.21-neoforge.jar.pw.toml"
+hash = "c4abd055bc0777930b1065644ebd82b15f4cac28f4bb3dfa98f2db92f9c1ab33"
+metafile = true
+
+[[files]]
+file = "mods/entity_texture_features-7.2.9-1.21-neoforge.jar.pw.toml"
+hash = "7700372616e81f135438fa82c9e8afc94238ce62e4f1375467f6bb2f8b5639a1"
+metafile = true
+
+[[files]]
+file = "config/paxi/resourcepacks/FreshAnimations-v1.11.2.zip.pw.toml"
+hash = "b0855f7f6d2992dbbd2891528844e78aabf27f3bb5bf7facaf49a0bc70ab71ab"
+hash-format = "sha256"
+metafile = true
+
+[[files]]
+file = "config/paxi/resourcepacks/FreshColonists-v3.0.zip.pw.toml"
+hash = "2c685c7646d018ac2947201e1715b720343ecd38786bfc38afc9a07c83e0ab32"
+hash-format = "sha256"
+metafile = true

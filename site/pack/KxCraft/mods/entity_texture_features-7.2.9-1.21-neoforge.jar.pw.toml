@@ -1,0 +1,8 @@
+name = "Entity Texture Features"
+filename = "entity_texture_features-7.2.9-1.21-neoforge.jar"
+side = "client"
+
+[download]
+url = "https://cdn.modrinth.com/data/BVzZfTc1/versions/ds8cqZB1/entity_texture_features-7.2.9-1.21-neoforge.jar"
+hash-format = "sha256"
+hash = "d213305d24fe54359a2db913d2abb0fa57c55f5a3a9b25b6173ed3717ac777d6"

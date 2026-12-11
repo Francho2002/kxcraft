@@ -1,0 +1,8 @@
+name = "Fresh Colonists"
+filename = "FreshColonists-v3.0.zip"
+side = "client"
+
+[download]
+url = "https://edge.forgecdn.net/files/9060/776/FreshColonists-v3.0.zip"
+hash-format = "sha256"
+hash = "0d895c405d3a3dca6d5f9c97ebb438d84df6c9331e6e914de8ef15f940494364"

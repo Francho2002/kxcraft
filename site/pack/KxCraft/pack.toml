@@ -10,4 +10,4 @@ neoforge = "21.1.265"
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "d06971e5b0d7d02ab9a54165832d35479d6de019f48b1495119afc4b2382c766"
+hash = "573c511bff9241bcf82b1ca3e7bac80db7b7120bd0875b5622b5f0055b13cf25"

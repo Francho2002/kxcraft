@@ -88,6 +88,7 @@ function Assert-AllowedPackPath([string]$Relative, [string]$Channel) {
         'config/almostunified/unification/kxcraft_steel.json',
         'config/borninchaosoptimizer-common.toml'
     )) { return }
+    if ($subPath -cin @('config/paxi/resourcepacks/FreshAnimations-v1.11.2.zip.pw.toml','config/paxi/resourcepacks/FreshColonists-v3.0.zip.pw.toml')) { return }
     if ($subPath -ceq 'servers.dat') { return }
     throw "Unexpected public Packwiz path: $Relative"
 }
@@ -116,6 +117,23 @@ function Get-Provider([string]$Url, [string]$Relative) {
     }
 }
 
+function Get-ResourcePackProvider([string]$Url, [string]$Relative) {
+    $uri = $null
+    Assert ([Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri)) "Invalid resource-pack URL: $Relative"
+    Assert ($uri.Scheme -ceq 'https' -and $uri.IsDefaultPort -and !$uri.UserInfo -and !$uri.Query -and !$uri.Fragment) "Resource-pack URL must be clean HTTPS: $Relative"
+    $decoded = [Uri]::UnescapeDataString($uri.AbsolutePath)
+    switch -CaseSensitive ($uri.Host.ToLowerInvariant()) {
+        'cdn.modrinth.com' {
+            Assert ($decoded -ceq '/data/50dA9Sha/versions/HC1XRKGD/FreshAnimations_v1.11.2_1.20+.zip') "Fresh Animations URL must pin the approved Modrinth project, version, and file: $Relative"
+            return 'modrinth'
+        }
+        'edge.forgecdn.net' {
+            Assert ($decoded -ceq '/files/9060/776/FreshColonists-v3.0.zip') "Fresh Colonists URL must pin the approved CurseForge file: $Relative"
+            return 'curseforge'
+        }
+        default { throw "Unapproved resource-pack source host $($uri.Host): $Relative" }
+    }
+}
 function Test-PackChannel([string]$Channel, [hashtable]$ExpectedFiles) {
     $packRoot = Join-Path $root ('pack\' + $Channel)
     Assert (Test-Path -LiteralPath $packRoot -PathType Container) "Packwiz channel directory is missing: $Channel"
@@ -161,6 +179,8 @@ function Test-PackChannel([string]$Channel, [hashtable]$ExpectedFiles) {
     $seenJars = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $providers = @{ github = 0; modrinth = 0; curseforge = 0 }
     $modCount = 0
+    $resourcePackCount = 0
+    $resourcePackFilenames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $shaderCount = 0
     $shaderFilenames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $entries = Get-TomlBlocks $indexText
@@ -212,6 +232,16 @@ function Test-PackChannel([string]$Channel, [hashtable]$ExpectedFiles) {
             Assert ($shaderPath -match ('^/data/[A-Za-z0-9_-]+/versions/[A-Za-z0-9_-]+/' + [regex]::Escape($filename) + '$')) "Shader URL is not pinned to the exact filename and Modrinth version in $Channel`: $relative"
             Assert ($shaderFilenames.Add($filename)) "Duplicate managed shader filename in $Channel`: $filename"
             $shaderCount++
+        } elseif ($relative -match '^config/paxi/resourcepacks/[^/]+\.zip\.pw\.toml$') {
+            Assert ((Get-TomlString $metaText 'side') -ceq 'client') "Non-client resource-pack entry in $Channel`: $relative"
+            Assert ((Get-TomlString $metaText 'hash-format') -ceq 'sha256') "Resource-pack hash format is not SHA-256 in $Channel`: $relative"
+            Assert ((Get-TomlString $metaText 'hash') -match '^[0-9a-f]{64}$') "Malformed resource-pack SHA-256 in $Channel`: $relative"
+            $filename = Get-TomlString $metaText 'filename'
+            Assert ($filename -match '^[^<>:"/\\|?*]+\.zip$') "Unsafe resource-pack filename in $Channel`: $relative"
+            Assert ($relative -ceq "config/paxi/resourcepacks/$filename.pw.toml") "Resource-pack metafile filename/path mismatch in $Channel`: $relative"
+            Assert ($resourcePackFilenames.Add($filename)) "Duplicate managed resource-pack filename in $Channel`: $filename"
+            [void](Get-ResourcePackProvider (Get-TomlString $metaText 'url') $relative)
+            $resourcePackCount++
         } else {
             throw "Unexpected metafile path in $Channel`: $relative"
         }
@@ -230,12 +260,13 @@ function Test-PackChannel([string]$Channel, [hashtable]$ExpectedFiles) {
 
     Assert ([int]$gate.modCount -eq $modCount) "Release gate modCount mismatch in $Channel."
     if ($null -ne $gate.PSObject.Properties['indexEntryCount']) { Assert ([int]$gate.indexEntryCount -eq $entries.Count) "Release gate indexEntryCount mismatch in $Channel." }
+    if ($null -ne $gate.PSObject.Properties['resourcePackCount']) { Assert ([int]$gate.resourcePackCount -eq $resourcePackCount) "Release gate resourcePackCount mismatch in $Channel." }
     Assert (($providers.github + $providers.modrinth + $providers.curseforge) -eq $modCount) "Some managed mod source is uncounted in $Channel."
     Assert ([int]$gate.downloadableGitHubModCount -eq $providers.github -and [int]$gate.downloadableModrinthModCount -eq $providers.modrinth -and [int]$gate.downloadableCurseForgeModCount -eq $providers.curseforge) "Provider counts mismatch in $Channel."
 
     $unindexed = @(Get-ChildItem -LiteralPath $packRoot -Recurse -File | ForEach-Object { Get-RelativeFile $packRoot $_.FullName } | Where-Object { $_ -notin @('pack.toml','index.toml','release.json') -and !$seen.Contains($_) })
     Assert ($unindexed.Count -eq 0) "Unindexed file(s) in Packwiz channel $Channel`: $($unindexed -join ', ')"
-    return [pscustomobject]@{ Name=$Channel; Version=$packVersion; Mods=$modCount; Shaders=$shaderCount; Entries=$entries.Count; Providers=$providers; Gate=$gate }
+    return [pscustomobject]@{ Name=$Channel; Version=$packVersion; Mods=$modCount; Shaders=$shaderCount; ResourcePacks=$resourcePackCount; Entries=$entries.Count; Providers=$providers; Gate=$gate }
 }
 
 Assert (Test-Path -LiteralPath $root -PathType Container) 'Pages site root is missing.'
