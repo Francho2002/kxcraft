@@ -1,25 +1,25 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "sequence": 31,
+  "sequence": 32,
   "minimumBootstrapVersion": "1.0.0",
-  "updaterVersion": "1.0.7",
+  "updaterVersion": "1.0.8",
   "bundle": {
-    "url": "https://raw.githubusercontent.com/Francho2002/kxcraft/d41f193beb76f7cc7526c4d00c188310d3fe1d00/distribution-v1/updater/releases/1.0.7/KxCraft-Updater.zip",
+    "url": "https://raw.githubusercontent.com/Francho2002/kxcraft/8c95a7df93efa1089380a9819ce60b4af5b36a5f/distribution-v1/updater/releases/1.0.8/KxCraft-Updater.zip",
     "immutableCommitStatus": "verified",
-    "length": 61776,
-    "sha256": "1c2f7c97075204341070687e919ac1fe4af30f6641de7df44bc106d990715adc"
+    "length": 63663,
+    "sha256": "a231e8d9689f098f7b03cbb746a9278c2197c47d5ed3d392a714f2d96c841c3d"
   },
   "files": [
     {
-      "sha256": "646046b989fbc913343a044530cff7c102dd4b7127d53224f1d02125697a4e7c",
-      "length": 137136,
-      "path": "KxCraft-Updater.ps1"
+      "path": "KxCraft-Updater.ps1",
+      "length": 151731,
+      "sha256": "49bfe73083fe6933c28335026ed0351d317e9595cd91675ce3e11cef52920c3e"
     },
     {
-      "sha256": "20b590f27fcefa4a0e212998a7882cc1d95a80cf572c9cb968a18a429508466b",
-      "length": 111598,
-      "path": "KxCraft-ManagedFiles.ps1"
+      "path": "KxCraft-ManagedFiles.ps1",
+      "length": 113510,
+      "sha256": "186af2a91c6d6c5c4ae2bafe905c0372a324a3adaf14e66067289383b4731d0e"
     }
   ],
   "channels": {
