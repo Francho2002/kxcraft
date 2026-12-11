@@ -1575,6 +1575,8 @@ try {
         Set-KxIrisOfficialShader $minecraftDirectory ([string]$fast.officialShaderName)
         Set-KxUpdaterStage 'install-bootstrap-migration'
         [void](Install-KxBootstrapMigration $minecraftDirectory)
+        Set-KxUpdaterStage 'migrate-saved-server-name'
+        Write-Output (Invoke-KxCraftServerDatMigration -MinecraftDirectory $minecraftDirectory)
         try { Write-KxUpdaterMetrics $minecraftDirectory $script:KxRoutineMode } catch { Write-Warning ('KxCraft metrics could not be saved: ' + $_.Exception.Message) }
         Write-Output 'KxCraft: se verificaron en línea los manifiestos y la instalación completa; no se ejecutó Packwiz. Minecraft puede iniciarse.'
         exit 0
@@ -1631,6 +1633,8 @@ try {
     Set-KxUpdaterStage 'complete-packwiz-transaction'
     Complete-KxPackwizTransaction $minecraftDirectory $transaction
     $transaction = $null
+    Set-KxUpdaterStage 'migrate-saved-server-name'
+    Write-Output (Invoke-KxCraftServerDatMigration -MinecraftDirectory $minecraftDirectory)
     $script:KxRollbackStatus = 'not required; update completed and all remote checks passed'
     try { Write-KxUpdaterMetrics $minecraftDirectory $script:KxRoutineMode } catch { Write-Warning ('KxCraft metrics could not be saved: ' + $_.Exception.Message) }
     Write-Output 'KxCraft mod and signed selective-content checks passed. Packwiz updated only the official mod inventory; Minecraft may start.'

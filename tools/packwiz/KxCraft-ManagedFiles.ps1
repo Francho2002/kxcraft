@@ -734,9 +734,47 @@ function Invoke-KxTomlContentMerge([string]$Text, [object[]]$Operations) {
     return [string]::Join('', $result)
 }
 
+function Get-KxSnbtLineDepthDelta([string]$Line, [char]$Open, [char]$Close) {
+    $depth = 0; $quote = [char]0; $escape = $false
+    for ($i = 0; $i -lt $Line.Length; $i++) {
+        $ch = $Line[$i]
+        if ($quote -ne [char]0) {
+            if ($quote -eq '"' -and $escape) { $escape = $false; continue }
+            if ($quote -eq '"' -and $ch -eq '\') { $escape = $true; continue }
+            if ($ch -eq $quote) { $quote = [char]0 }
+            continue
+        }
+        if ($ch -eq '"' -or $ch -eq "'") { $quote = $ch; continue }
+        if ($ch -eq '#') { break }
+        if ($ch -eq $Open) { $depth++ }
+        elseif ($ch -eq $Close) { $depth-- }
+    }
+    return $depth
+}
+
+function Get-KxSnbtMinimapRange([Collections.Generic.List[object]]$Lines) {
+    $starts = [Collections.Generic.List[int]]::new()
+    for ($i = 0; $i -lt $Lines.Count; $i++) { if ($Lines[$i].Core -cmatch '^\s*minimap\s*:\s*\{\s*(?:#.*)?$') { $starts.Add($i) } }
+    if ($starts.Count -ne 1) { throw 'FTB Chunks minimap compound is missing or ambiguous; preserving the file.' }
+    $start = $starts[0]; $depth = 0; $end = -1
+    for ($i = $start; $i -lt $Lines.Count; $i++) {
+        $depth += Get-KxSnbtLineDepthDelta $Lines[$i].Core ([char]'{') ([char]'}')
+        if ($depth -lt 0) { throw 'FTB Chunks minimap compound is malformed; preserving the file.' }
+        if ($depth -eq 0) { $end = $i; break }
+    }
+    if ($end -lt $start) { throw 'FTB Chunks minimap compound is unterminated; preserving the file.' }
+    return [pscustomobject]@{ Start = $start; End = $end }
+}
+
+function Get-KxSnbtMinimapPropertyIndexes([Collections.Generic.List[object]]$Lines, [int]$Start, [int]$End, [string]$Key) {
+    $indexes = [Collections.Generic.List[int]]::new()
+    for ($i = $Start + 1; $i -lt $End; $i++) { if ($Lines[$i].Core -cmatch ('^\s*' + [regex]::Escape($Key) + '\s*:')) { $indexes.Add($i) } }
+    return ,$indexes.ToArray()
+}
+
 function Invoke-KxSnbtContentMerge([string]$Text, [object[]]$Operations) {
     if ([string]::IsNullOrEmpty($Text)) { throw 'Cannot merge an empty SNBT configuration.' }
-    if ($Operations.Count -lt 1 -or $Operations.Count -gt 8) { throw 'SNBT merge operation count is invalid.' }
+    if ($Operations.Count -lt 1 -or $Operations.Count -gt 12) { throw 'SNBT merge operation count is invalid.' }
     $lines = [Collections.Generic.List[object]]::new()
     $position = 0
     while ($position -lt $Text.Length) {
@@ -746,62 +784,70 @@ function Invoke-KxSnbtContentMerge([string]$Text, [object[]]$Operations) {
         $lines.Add([pscustomobject]@{ Core = $Text.Substring($position, $newlineAt - $position); Eol = $eol })
         $position = $newlineAt + $eol.Length
     }
+    $minimap = Get-KxSnbtMinimapRange $lines
     foreach ($operation in $Operations) {
-        if ([string]$operation.op -cne 'set' -or [string]$operation.key -cne 'font_scale' -or !$operation.PSObject.Properties['value']) {
-            throw 'SNBT selective merge permits only setting FTB Chunks font_scale.'
-        }
-        $newValue = [string]$operation.value
-        if ($newValue -cnotmatch '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD]$') { throw 'SNBT font_scale must be a decimal token with the d suffix.' }
-        $numericValue = 0.0
-        $numericText = $newValue.Substring(0, $newValue.Length - 1)
-        if (![double]::TryParse($numericText, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$numericValue) -or $numericValue -lt 0.1 -or $numericValue -gt 5.0) {
-            throw 'SNBT font_scale is outside the supported FTB Chunks range 0.1–5.0.'
-        }
-        $fontScaleIndexes = [Collections.Generic.List[int]]::new()
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i].Core -cmatch '^\s*font_scale\s*:') { $fontScaleIndexes.Add($i) }
-        }
-        if ($fontScaleIndexes.Count -gt 1) { throw 'SNBT font_scale is duplicated; preserving the file.' }
-        if ($fontScaleIndexes.Count -eq 1) {
-            $index = $fontScaleIndexes[0]
-            $line = $lines[$index]
-            $match = [regex]::Match($line.Core, '^(?<prefix>\s*font_scale\s*:\s*)(?<value>[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD])(?<suffix>\s*(?:#.*)?)$')
-            if (!$match.Success) { throw 'SNBT font_scale line is malformed; preserving the file.' }
-            $oldValue = $match.Groups['value'].Value
-            if ($operation.PSObject.Properties['expected'] -and $oldValue -cne [string]$operation.expected) {
-                if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }
-                throw 'SNBT font_scale merge precondition failed; preserving the file.'
+        $op = [string]$operation.op; $key = [string]$operation.key
+        if ($op -ceq 'set') {
+            if ($key -cnotin @('font_scale', 'minimap.scale') -or !$operation.PSObject.Properties['value']) { throw 'SNBT selective merge permits only FTB Chunks font_scale and minimap.scale updates.' }
+            $property = if ($key -ceq 'font_scale') { 'font_scale' } else { 'scale' }
+            $newValue = [string]$operation.value
+            if ($newValue -cnotmatch '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD]$') { throw "SNBT $key must be a decimal token with the d suffix." }
+            $numericValue = 0.0; $numericText = $newValue.Substring(0, $newValue.Length - 1)
+            $minimum = if ($property -ceq 'font_scale') { 0.1 } else { 0.25 }
+            $maximum = if ($property -ceq 'font_scale') { 5.0 } else { 4.0 }
+            if (![double]::TryParse($numericText, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$numericValue) -or $numericValue -lt $minimum -or $numericValue -gt $maximum) { throw "SNBT $key is outside the supported FTB Chunks range." }
+            $indexes = Get-KxSnbtMinimapPropertyIndexes $lines $minimap.Start $minimap.End $property
+            if ($indexes.Count -gt 1) { throw "SNBT $key is duplicated; preserving the file." }
+            if ($indexes.Count -eq 1) {
+                $index = $indexes[0]; $line = $lines[$index]
+                $match = [regex]::Match($line.Core, ('^(?<prefix>\s*' + [regex]::Escape($property) + '\s*:\s*)(?<value>[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD])(?<suffix>\s*(?:#.*)?)$'))
+                if (!$match.Success) { throw "SNBT $key line is malformed; preserving the file." }
+                $oldValue = $match.Groups['value'].Value
+                if ($operation.PSObject.Properties['expected'] -and $oldValue -cne [string]$operation.expected) { if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }; throw "SNBT $key merge precondition failed; preserving the file." }
+                if ($oldValue -cne $newValue) { $line.Core = $match.Groups['prefix'].Value + $newValue + $match.Groups['suffix'].Value }
+                continue
             }
-            if ($oldValue -cne $newValue) { $lines[$index].Core = $match.Groups['prefix'].Value + $newValue + $match.Groups['suffix'].Value }
+            if ($operation.PSObject.Properties['expected']) { if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }; throw "SNBT $key is missing; preserving the file." }
+            $anchorText = if ($property -ceq 'font_scale') { '^\s*#\s*Minimap font scaling\b.*$' } else { '^\s*#\s*Scale of minimap\b.*$' }
+            $anchors = [Collections.Generic.List[int]]::new()
+            for ($i = $minimap.Start + 1; $i -lt $minimap.End; $i++) { if ($lines[$i].Core -cmatch $anchorText) { $anchors.Add($i) } }
+            if ($anchors.Count -ne 1) { throw "SNBT $key insertion anchor is missing or ambiguous; preserving the file." }
+            $insertAt = $anchors[0] + 1; while ($insertAt -lt $minimap.End -and $lines[$insertAt].Core -match '^\s*(?:#.*)?$') { $insertAt++ }
+            $indent = if ($insertAt -lt $lines.Count -and $lines[$insertAt].Core -match '^(?<indent>\s*)') { $Matches.indent } else { "`t" }
+            $newline = "`r`n"; foreach ($candidateLine in $lines) { if ($candidateLine.Eol) { $newline = $candidateLine.Eol; break } }
+            $lines.Insert($insertAt, [pscustomobject]@{ Core = $indent + $property + ': ' + $newValue; Eol = $newline })
+            if ($insertAt -le $minimap.End) { $minimap.End++ }
             continue
         }
-        if ($operation.PSObject.Properties['expected']) {
-            if ((Get-KxMergeMismatchPolicy $operation) -ceq 'skip') { continue }
-            throw 'SNBT font_scale merge precondition failed because the property is missing; preserving the file.'
+        if ($op -cnotin @('list-add', 'list-remove') -or $key -cnotin @('minimap.info_order', 'minimap.info_hidden') -or !$operation.PSObject.Properties['value'] -or [string]$operation.value -cne 'ftbchunks:biome') { throw 'SNBT selective merge permits only the approved FTB Chunks minimap values and biome-list operations.' }
+        $property = if ($key -ceq 'minimap.info_order') { 'info_order' } else { 'info_hidden' }
+        $indexes = Get-KxSnbtMinimapPropertyIndexes $lines $minimap.Start $minimap.End $property
+        if ($indexes.Count -gt 1) { throw "SNBT $key list is duplicated; preserving the file." }
+        if ($indexes.Count -eq 0) { if ($op -ceq 'list-remove') { continue }; throw "SNBT $key list is missing; preserving the file." }
+        $listStart = $indexes[0]; $listOpenPattern = '^\s*' + [regex]::Escape($property) + '\s*:\s*\[\s*(?:#.*)?$'
+        if ($lines[$listStart].Core -notmatch $listOpenPattern) { throw "SNBT $key list opener is malformed; preserving the file." }
+        $depth = 0; $listEnd = -1
+        for ($i = $listStart; $i -lt $minimap.End; $i++) { $depth += Get-KxSnbtLineDepthDelta $lines[$i].Core ([char]'[') ([char]']'); if ($depth -lt 0) { throw "SNBT $key list is malformed; preserving the file." }; if ($depth -eq 0) { $listEnd = $i; break } }
+        if ($listEnd -le $listStart) { throw "SNBT $key list is unterminated; preserving the file." }
+        $items = [Collections.Generic.List[int]]::new(); $itemPattern = '^(?<indent>\s*)"ftbchunks:biome"\s*(?<comment>#.*)?$'
+        for ($i = $listStart + 1; $i -lt $listEnd; $i++) {
+            if ($lines[$i].Core -match 'ftbchunks:biome') { if ($lines[$i].Core -cmatch $itemPattern) { $items.Add($i) } else { throw "SNBT $key contains an unsupported inline biome value; preserving the file." } }
         }
-        $insertAt = -1
-        $insertIndent = ''
-        $anchors = [Collections.Generic.List[int]]::new()
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i].Core -cmatch '^\s*#\s*Minimap font scaling\b.*$') { $anchors.Add($i) }
+        if ($op -ceq 'list-remove') {
+            for ($i = $items.Count - 1; $i -ge 0; $i--) {
+                $itemIndex = $items[$i]; $itemMatch = [regex]::Match($lines[$itemIndex].Core,$itemPattern)
+                if ($itemMatch.Groups['comment'].Success) { $lines[$itemIndex].Core = $itemMatch.Groups['indent'].Value + $itemMatch.Groups['comment'].Value }
+                else { $lines.RemoveAt($itemIndex); if ($itemIndex -lt $listEnd) { $listEnd-- }; if ($itemIndex -lt $minimap.End) { $minimap.End-- } }
+            }
+            continue
         }
-        if ($anchors.Count -eq 1) {
-            $insertAt = $anchors[0] + 1
-            while ($insertAt -lt $lines.Count -and ($lines[$insertAt].Core -match '^\s*(?:#.*)?$')) { $insertAt++ }
-            if ($insertAt -lt $lines.Count -and $lines[$insertAt].Core -match '^(?<indent>\s*)') { $insertIndent = $Matches.indent }
-        } elseif ($anchors.Count -gt 1) {
-            throw 'SNBT Minimap font scaling insertion anchor is ambiguous; preserving the file.'
-        } else {
-            $fallbackAnchors = [Collections.Generic.List[int]]::new()
-            for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Core -cmatch '^\s*info_hidden\s*:') { $fallbackAnchors.Add($i) } }
-            if ($fallbackAnchors.Count -ne 1) { throw 'SNBT font_scale is missing and no unique FTB Chunks insertion anchor exists; preserving the file.' }
-            $insertAt = $fallbackAnchors[0]
-            if ($lines[$insertAt].Core -match '^(?<indent>\s*)') { $insertIndent = $Matches.indent }
-        }
-        $newline = "`r`n"
-        foreach ($candidateLine in $lines) { if ($candidateLine.Eol) { $newline = $candidateLine.Eol; break } }
-        if ($insertAt -lt 0 -or $insertAt -gt $lines.Count) { throw 'SNBT font_scale insertion point is invalid.' }
-        $lines.Insert($insertAt, [pscustomobject]@{ Core = $insertIndent + 'font_scale: ' + $newValue; Eol = $newline })
+        if ($items.Count -gt 1) { throw "SNBT $key contains duplicate biome entries; preserving the file." }
+        if ($items.Count -eq 1) { continue }
+        $indent = "`t`t"
+        for ($i = $listStart + 1; $i -lt $listEnd; $i++) { if ($lines[$i].Core -match '^(?<indent>\s*)"') { $indent = $Matches.indent; break } }
+        $newline = if ($lines[$listStart].Eol) { $lines[$listStart].Eol } else { "`r`n" }
+        $lines.Insert($listEnd, [pscustomobject]@{ Core = $indent + '"ftbchunks:biome"'; Eol = $newline })
+        if ($listEnd -le $minimap.End) { $minimap.End++ }
     }
     $builder = New-Object Text.StringBuilder
     foreach ($line in $lines) { [void]$builder.Append($line.Core); [void]$builder.Append($line.Eol) }
@@ -977,7 +1023,17 @@ function Assert-KxContentEntry([object]$Entry, [string]$Component) {
                 if ($path -cne 'config/ftbchunks-client.snbt') { throw "SNBT selective merge is reserved exclusively for FTB Chunks client configuration: $path." }
                 $allowedOperation = @('op', 'key', 'value', 'expected', 'onMismatch')
                 if ($operation.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowedOperation }) { throw "Unknown SNBT operation field for $path." }
-                if (!(Test-KxJsonHasProperties $operation @('op','key','value')) -or [string]$operation.op -cne 'set' -or [string]$operation.key -cne 'font_scale' -or [string]$operation.value -cnotmatch '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD]$') { throw "Malformed SNBT font_scale operation for $path." }
+                if (!(Test-KxJsonHasProperties $operation @('op','key','value'))) { throw "Malformed SNBT operation for $path." }
+                $snbtOp = [string]$operation.op; $snbtKey = [string]$operation.key; $snbtValue = [string]$operation.value
+                if ($snbtOp -ceq 'set') {
+                    if ($snbtKey -cnotin @('font_scale','minimap.scale') -or $snbtValue -cnotmatch '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[dD]$') { throw "Malformed SNBT scalar operation for $path." }
+                    $snbtNumber = 0.0
+                    if (![double]::TryParse($snbtValue.Substring(0,$snbtValue.Length - 1),[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$snbtNumber)) { throw "Malformed SNBT scalar value for $path." }
+                    $minimum = if ($snbtKey -ceq 'font_scale') { 0.1 } else { 0.25 }; $maximum = if ($snbtKey -ceq 'font_scale') { 5.0 } else { 4.0 }
+                    if ($snbtNumber -lt $minimum -or $snbtNumber -gt $maximum) { throw "SNBT scalar value is outside the supported range for $path." }
+                } elseif ($snbtOp -cin @('list-add','list-remove')) {
+                    if ($snbtKey -cnotin @('minimap.info_order','minimap.info_hidden') -or $snbtValue -cne 'ftbchunks:biome') { throw "Malformed SNBT biome-list operation for $path." }
+                } else { throw "Unsupported SNBT operation for $path." }
             } else {
                 $allowedOperation = @('op', 'path', 'value', 'expected', 'onMismatch')
                 if ($operation.PSObject.Properties.Name | Where-Object { $_ -cnotin $allowedOperation }) { throw "Unknown JSON operation field for $path." }
@@ -1363,4 +1419,351 @@ function Invoke-KxCraftSelectiveContentUpdate([string]$MinecraftDirectory, [stri
     } finally {
         if ($null -ne $lock) { $lock.Dispose() }
     }
+}
+
+if ($null -eq ('KxCraftServerDatHotfix' -as [type])) {
+    Add-Type -Language CSharp -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+
+public static class KxCraftServerDatHotfix
+{
+    private const int MaxCompressedBytes = 2097152;
+    private const int MaxNbtBytes = 8388608;
+    private const int MaxCollectionItems = 100000;
+    private const string OldName = "KxCraft";
+    private const string NewName = "mc.kabbix.com";
+    private const string TargetAddress = "mc.kabbix.com";
+
+    private sealed class StringValue
+    {
+        public string Value;
+        public int LengthOffset;
+        public int ValueOffset;
+        public int ByteLength;
+    }
+
+    private sealed class ServerEntry
+    {
+        public string Name;
+        public string Address;
+        public int NameCount;
+        public int AddressCount;
+        public StringValue NameValue;
+    }
+
+    private sealed class ParsedFile
+    {
+        public bool Gzip;
+        public byte[] Nbt;
+        public List<ServerEntry> Servers = new List<ServerEntry>();
+    }
+
+    private sealed class Cursor
+    {
+        public readonly byte[] Data;
+        public int Position;
+        public int Items;
+
+        public Cursor(byte[] data) { Data = data; Position = 0; Items = 0; }
+        public void Need(int count)
+        {
+            if (count < 0 || Position < 0 || Position > Data.Length - count) throw new InvalidDataException("Truncated or invalid NBT data.");
+        }
+        public byte Byte()
+        {
+            Need(1);
+            return Data[Position++];
+        }
+        public int UShort()
+        {
+            Need(2);
+            int value = (Data[Position] << 8) | Data[Position + 1];
+            Position += 2;
+            return value;
+        }
+        public int Int32()
+        {
+            Need(4);
+            int value = unchecked((int)(((uint)Data[Position] << 24) | ((uint)Data[Position + 1] << 16) | ((uint)Data[Position + 2] << 8) | Data[Position + 3]));
+            Position += 4;
+            return value;
+        }
+        public long Int64()
+        {
+            Need(8);
+            long value = unchecked((long)(((ulong)Data[Position] << 56) | ((ulong)Data[Position + 1] << 48) | ((ulong)Data[Position + 2] << 40) | ((ulong)Data[Position + 3] << 32) | ((ulong)Data[Position + 4] << 24) | ((ulong)Data[Position + 5] << 16) | ((ulong)Data[Position + 6] << 8) | Data[Position + 7]));
+            Position += 8;
+            return value;
+        }
+        public StringValue String()
+        {
+            StringValue value = new StringValue();
+            value.LengthOffset = Position;
+            value.ByteLength = UShort();
+            value.ValueOffset = Position;
+            Need(value.ByteLength);
+            value.Value = Encoding.UTF8.GetString(Data, Position, value.ByteLength);
+            Position += value.ByteLength;
+            return value;
+        }
+        public void CountItems(int count)
+        {
+            if (count < 0 || count > MaxCollectionItems || Items > MaxCollectionItems - count) throw new InvalidDataException("NBT collection exceeds safe bounds.");
+            Items += count;
+        }
+    }
+
+    public static string RenameKxCraftEntry(string minecraftDirectory)
+    {
+        string root = Path.GetFullPath(minecraftDirectory);
+        string path = Path.Combine(root, "servers.dat");
+        if (!File.Exists(path)) return "servers.dat: no se encontró el archivo; se conservó el perfil.";
+        FileAttributes attributes = File.GetAttributes(path);
+        if ((attributes & FileAttributes.ReparsePoint) != 0) return "servers.dat: ruta redirigida; se conservó el archivo.";
+        if ((attributes & FileAttributes.ReadOnly) != 0) return "servers.dat: archivo de solo lectura; se conservó sin cambios.";
+        FileInfo info = new FileInfo(path);
+        if (info.Length < 4 || info.Length > MaxCompressedBytes) return "servers.dat: tamaño fuera del formato admitido; se conservó sin cambios.";
+
+        byte[] original = File.ReadAllBytes(path);
+        ParsedFile parsed;
+        try { parsed = ParseFile(original); }
+        catch (InvalidDataException) { return "servers.dat: NBT no reconocido o incompleto; se conservó sin cambios."; }
+        catch (IOException) { return "servers.dat: compresión no válida; se conservó sin cambios."; }
+
+        int already = 0;
+        int conflicts = 0;
+        List<ServerEntry> oldEntries = new List<ServerEntry>();
+        foreach (ServerEntry server in parsed.Servers)
+        {
+            if (server.NameCount != 1 || server.AddressCount != 1) continue;
+            if (String.Equals(server.Name, NewName, StringComparison.Ordinal))
+            {
+                if (String.Equals(server.Address, TargetAddress, StringComparison.OrdinalIgnoreCase)) already++;
+                else conflicts++;
+            }
+            if (String.Equals(server.Name, OldName, StringComparison.Ordinal) && String.Equals(server.Address, TargetAddress, StringComparison.OrdinalIgnoreCase)) oldEntries.Add(server);
+        }
+        if (already == 1 && oldEntries.Count == 0 && conflicts == 0) return "servers.dat: la entrada ya figura como mc.kabbix.com.";
+        if (already > 0 || conflicts > 0) return "servers.dat: ya existe una entrada con el nombre mc.kabbix.com; se conservó la lista para evitar duplicados.";
+        if (oldEntries.Count == 0) return "servers.dat: no se encontró una única entrada KxCraft para mc.kabbix.com; se conservó la lista.";
+        if (oldEntries.Count != 1 || oldEntries[0].NameValue == null) return "servers.dat: la entrada objetivo es ambigua; se conservó la lista.";
+
+        byte[] patchedNbt = ReplaceString(parsed, oldEntries[0].NameValue, NewName);
+        byte[] replacement = parsed.Gzip ? Compress(patchedNbt) : patchedNbt;
+        if (replacement.Length > MaxCompressedBytes) throw new IOException("Migrated servers.dat exceeds the safe size limit.");
+
+        string directory = Path.GetDirectoryName(path);
+        string token = Guid.NewGuid().ToString("N");
+        string temp = Path.Combine(directory, ".kxcraft-servers-" + token + ".tmp");
+        string backup = Path.Combine(directory, ".kxcraft-servers-" + token + ".bak");
+        bool replaced = false;
+        bool preserveBackup = false;
+        try
+        {
+            File.WriteAllBytes(temp, replacement);
+            File.Replace(temp, path, backup);
+            replaced = true;
+            ParsedFile verified = ParseFile(File.ReadAllBytes(path));
+            int verifiedCount = 0;
+            foreach (ServerEntry server in verified.Servers)
+            {
+                if (server.NameCount == 1 && server.AddressCount == 1 && String.Equals(server.Name, NewName, StringComparison.Ordinal) && String.Equals(server.Address, TargetAddress, StringComparison.OrdinalIgnoreCase)) verifiedCount++;
+            }
+            if (verifiedCount != 1) throw new IOException("Post-write servers.dat validation failed.");
+            File.SetAttributes(path, attributes);
+            if (File.Exists(backup)) File.Delete(backup);
+            return "servers.dat: nombre de KxCraft cambiado a mc.kabbix.com; las demás etiquetas NBT se conservaron.";
+        }
+        catch
+        {
+            if (replaced && File.Exists(backup))
+            {
+                try
+                {
+                    string failed = path + ".kxcraft-failed-" + token;
+                    if (File.Exists(path)) File.Replace(backup, path, failed);
+                    else File.Move(backup, path);
+                    if (File.Exists(failed)) File.Delete(failed);
+                }
+                catch
+                {
+                    preserveBackup = true;
+                    throw new IOException("servers.dat migration failed and its original backup was preserved at " + backup + ".");
+                }
+            }
+            throw;
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+            if (File.Exists(backup) && !preserveBackup) File.Delete(backup);
+        }
+    }
+
+    private static ParsedFile ParseFile(byte[] bytes)
+    {
+        if (bytes == null || bytes.Length < 4 || bytes.Length > MaxCompressedBytes) throw new InvalidDataException("Invalid servers.dat size.");
+        bool gzip = bytes.Length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b;
+        byte[] nbt = gzip ? Decompress(bytes) : bytes;
+        Cursor cursor = new Cursor(nbt);
+        if (cursor.Byte() != 10) throw new InvalidDataException("servers.dat root is not a compound.");
+        cursor.String();
+        ParsedFile result = new ParsedFile();
+        result.Gzip = gzip;
+        result.Nbt = nbt;
+        bool sawServers = false;
+        while (true)
+        {
+            byte type = cursor.Byte();
+            if (type == 0) break;
+            if (type > 12) throw new InvalidDataException("Unknown NBT tag type.");
+            string name = cursor.String().Value;
+            if (String.Equals(name, "servers", StringComparison.Ordinal))
+            {
+                if (sawServers || type != 9) throw new InvalidDataException("servers list is duplicated or malformed.");
+                sawServers = true;
+                byte elementType = cursor.Byte();
+                int count = cursor.Int32();
+                cursor.CountItems(count);
+                if (elementType > 12 || (count > 0 && elementType != 10)) throw new InvalidDataException("servers list must contain compounds.");
+                for (int i = 0; i < count; i++) result.Servers.Add(ReadServer(cursor));
+            }
+            else SkipPayload(cursor, type, 1);
+        }
+        if (cursor.Position != nbt.Length) throw new InvalidDataException("Trailing bytes after servers.dat root compound.");
+        return result;
+    }
+
+    private static ServerEntry ReadServer(Cursor cursor)
+    {
+        ServerEntry entry = new ServerEntry();
+        while (true)
+        {
+            byte type = cursor.Byte();
+            if (type == 0) break;
+            if (type > 12) throw new InvalidDataException("Unknown server entry NBT tag type.");
+            string tagName = cursor.String().Value;
+            if (type == 8 && String.Equals(tagName, "name", StringComparison.Ordinal))
+            {
+                StringValue value = cursor.String();
+                entry.NameCount++;
+                entry.Name = value.Value;
+                entry.NameValue = value;
+            }
+            else if (type == 8 && String.Equals(tagName, "ip", StringComparison.Ordinal))
+            {
+                entry.AddressCount++;
+                entry.Address = cursor.String().Value;
+            }
+            else SkipPayload(cursor, type, 1);
+        }
+        return entry;
+    }
+
+    private static void SkipPayload(Cursor cursor, byte type, int depth)
+    {
+        if (depth > 64) throw new InvalidDataException("NBT nesting is too deep.");
+        switch (type)
+        {
+            case 1: cursor.Need(1); cursor.Position += 1; return;
+            case 2: cursor.Need(2); cursor.Position += 2; return;
+            case 3: cursor.Need(4); cursor.Position += 4; return;
+            case 4: cursor.Int64(); return;
+            case 5: cursor.Need(4); cursor.Position += 4; return;
+            case 6: cursor.Need(8); cursor.Position += 8; return;
+            case 7:
+            {
+                int count = cursor.Int32(); cursor.CountItems(count); cursor.Need(count); cursor.Position += count; return;
+            }
+            case 8: cursor.String(); return;
+            case 9:
+            {
+                byte elementType = cursor.Byte(); int count = cursor.Int32(); cursor.CountItems(count);
+                if (elementType > 12 || (count > 0 && elementType == 0)) throw new InvalidDataException("Malformed NBT list.");
+                for (int i = 0; i < count; i++) SkipPayload(cursor, elementType, depth + 1);
+                return;
+            }
+            case 10:
+                while (true)
+                {
+                    byte childType = cursor.Byte();
+                    if (childType == 0) return;
+                    if (childType > 12) throw new InvalidDataException("Unknown nested NBT tag type.");
+                    cursor.String(); SkipPayload(cursor, childType, depth + 1);
+                }
+            case 11:
+            {
+                int count = cursor.Int32(); cursor.CountItems(count); long bytes = (long)count * 4L;
+                if (bytes > Int32.MaxValue) throw new InvalidDataException("NBT int array exceeds bounds.");
+                cursor.Need((int)bytes); cursor.Position += (int)bytes; return;
+            }
+            case 12:
+            {
+                int count = cursor.Int32(); cursor.CountItems(count); long bytes = (long)count * 8L;
+                if (bytes > Int32.MaxValue) throw new InvalidDataException("NBT long array exceeds bounds.");
+                cursor.Need((int)bytes); cursor.Position += (int)bytes; return;
+            }
+            default: throw new InvalidDataException("Unknown NBT tag type.");
+        }
+    }
+
+    private static byte[] ReplaceString(ParsedFile parsed, StringValue target, string value)
+    {
+        byte[] replacement = Encoding.UTF8.GetBytes(value);
+        if (replacement.Length > UInt16.MaxValue) throw new InvalidDataException("Replacement NBT string is too long.");
+        byte[] source = parsed.Nbt;
+        if (target.LengthOffset < 0 || target.ValueOffset < target.LengthOffset + 2 ||
+            target.ValueOffset + target.ByteLength > source.Length) throw new InvalidDataException("Target NBT string offsets are invalid.");
+        using (MemoryStream output = new MemoryStream(source.Length + replacement.Length - target.ByteLength))
+        {
+            output.Write(source, 0, target.LengthOffset);
+            output.WriteByte((byte)((replacement.Length >> 8) & 0xff));
+            output.WriteByte((byte)(replacement.Length & 0xff));
+            output.Write(replacement, 0, replacement.Length);
+            int remainderOffset = target.ValueOffset + target.ByteLength;
+            output.Write(source, remainderOffset, source.Length - remainderOffset);
+            return output.ToArray();
+        }
+    }
+
+    private static byte[] Decompress(byte[] bytes)
+    {
+        using (MemoryStream source = new MemoryStream(bytes, false))
+        using (GZipStream gzip = new GZipStream(source, CompressionMode.Decompress))
+        using (MemoryStream destination = new MemoryStream())
+        {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (destination.Length + read > MaxNbtBytes) throw new InvalidDataException("Expanded NBT exceeds safe bounds.");
+                destination.Write(buffer, 0, read);
+            }
+            return destination.ToArray();
+        }
+    }
+
+    private static byte[] Compress(byte[] bytes)
+    {
+        using (MemoryStream destination = new MemoryStream())
+        {
+            using (GZipStream gzip = new GZipStream(destination, CompressionMode.Compress, true)) gzip.Write(bytes, 0, bytes.Length);
+            return destination.ToArray();
+        }
+    }
+}
+'@
+}
+
+function Invoke-KxCraftServerDatMigration([string]$MinecraftDirectory) {
+    if ([string]::IsNullOrWhiteSpace($MinecraftDirectory)) { throw 'Minecraft directory is unavailable for the servers.dat migration.' }
+    $root = [IO.Path]::GetFullPath($MinecraftDirectory)
+    if (!(Test-Path -LiteralPath $root -PathType Container)) { throw 'Minecraft directory is unavailable for the servers.dat migration.' }
+    $rootItem = Get-Item -LiteralPath $root -Force
+    if (($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Minecraft directory is redirected; servers.dat migration was refused.' }
+    return [KxCraftServerDatHotfix]::RenameKxCraftEntry($root)
 }

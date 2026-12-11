@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "screen": "minecraft:title",
+  "hidden": [
+    "menu.multiplayer#0",
+    "menu.online#0",
+    "fml.menu.mods#0",
+    "menu.singleplayer#0",
+    "#ll1ol00o111oioool0l011lo#0",
+    "#OpenCreateMenuButton#0",
+    "createthrusters.menu.config#0",
+    "#ModMainConfigButton#0"
+  ],
+  "moved": {
+    "fml.menu.mods#0": {
+      "anchor": "CENTER",
+      "x": 0,
+      "y": -24,
+      "w": 0,
+      "h": 0
+    },
+    "menu.options#0": {
+      "anchor": "CENTER",
+      "x": -51,
+      "y": 8,
+      "w": 0,
+      "h": 0
+    },
+    "menu.quit#0": {
+      "anchor": "CENTER",
+      "x": 51,
+      "y": 8,
+      "w": 0,
+      "h": 0
+    },
+    "slate.hub.title#0": {
+      "anchor": "CENTER",
+      "x": 65,
+      "y": 36,
+      "w": 0,
+      "h": 0
+    },
+    "#ll1ol00o111oioool0l011lo#0": {
+      "anchor": "BOTTOM_RIGHT",
+      "x": -8,
+      "y": -20,
+      "w": 0,
+      "h": 0
+    },
+    "options.language#0": {
+      "anchor": "CENTER",
+      "x": -90,
+      "y": 36,
+      "w": 0,
+      "h": 0
+    },
+    "options.accessibility#0": {
+      "anchor": "CENTER",
+      "x": -65,
+      "y": 36,
+      "w": 20,
+      "h": 20
+    },
+    "slate.slot.friends#0": {
+      "anchor": "CENTER",
+      "x": 90,
+      "y": 36,
+      "w": 0,
+      "h": 0
+    },
+    "#OpenCreateMenuButton#0": {
+      "anchor": "BOTTOM_RIGHT",
+      "x": -32,
+      "y": -20,
+      "w": 0,
+      "h": 0
+    },
+    "createthrusters.menu.config#0": {
+      "anchor": "CENTER",
+      "x": 38,
+      "y": 36,
+      "w": 0,
+      "h": 0
+    },
+    "#ModMainConfigButton#0": {
+      "anchor": "CENTER",
+      "x": 90,
+      "y": 36,
+      "w": 20,
+      "h": 20
+    }
+  },
+  "elements": [
+    {
+      "id": "button_1",
+      "type": "slate:button",
+      "place": {
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -20,
+        "w": 200,
+        "h": 20
+      },
+      "visible": true,
+      "locked": false,
+      "props": {
+        "label": "Lista de Mods",
+        "variant": "SECONDARY",
+        "icon": "diamond",
+        "tooltip": ""
+      },
+      "actions": [
+        {
+          "type": "slate:open_url",
+          "args": {
+            "url": "https://francho2002.github.io/kxcraft/mods.html",
+            "confirm": "false"
+          }
+        }
+      ]
+    },
+    {
+      "id": "button_2",
+      "type": "slate:button",
+      "place": {
+        "anchor": "CENTER",
+        "x": 0,
+        "y": -48,
+        "w": 200,
+        "h": 20
+      },
+      "visible": true,
+      "locked": false,
+      "props": {
+        "label": "Entrar al Servidor",
+        "variant": "SECONDARY",
+        "icon": "",
+        "tooltip": ""
+      },
+      "actions": [
+        {
+          "type": "slate:join_server",
+          "args": {
+            "address": "mc.kabbix.com",
+            "name": "mc.kabbix.com"
+          }
+        }
+      ]
+    }
+  ]
+}
