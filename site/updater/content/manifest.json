@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "sequence": 3,
+  "sequence": 4,
   "components": {
     "config": {
-      "revision": "r2",
+      "revision": "r3",
       "entries": [
         {
           "path": "config/slate/chat.json",
@@ -25,6 +25,11 @@
               "op": "set",
               "path": "/historySize",
               "value": 200
+            },
+            {
+              "op": "set",
+              "path": "/timestamps",
+              "value": false
             }
           ]
         },
@@ -132,6 +137,21 @@
               "op": "set",
               "path": "/hideWarningToast",
               "value": true
+            },
+            {
+              "op": "set",
+              "path": "/showNCRButton",
+              "value": false
+            },
+            {
+              "op": "set",
+              "path": "/showReloadButton",
+              "value": false
+            },
+            {
+              "op": "set",
+              "path": "/showServerSafety",
+              "value": false
             }
           ]
         },
@@ -208,15 +228,70 @@
             {
               "op": "set",
               "key": "font_scale",
-              "value": "0.75d"
+              "value": "1.0d"
+            },
+            {
+              "op": "set",
+              "key": "minimap.scale",
+              "value": "1.75d"
+            },
+            {
+              "op": "list-remove",
+              "key": "minimap.info_order",
+              "value": "ftbchunks:biome"
+            },
+            {
+              "op": "list-add",
+              "key": "minimap.info_hidden",
+              "value": "ftbchunks:biome"
+            }
+          ]
+        },
+        {
+          "path": "config/slate/layouts/minecraft.title.json",
+          "mode": "install-if-missing",
+          "source": {
+            "url": "https://raw.githubusercontent.com/Francho2002/kxcraft/d41f193beb76f7cc7526c4d00c188310d3fe1d00/distribution-v1/updater/content/payloads/slate/minecraft.title.json",
+            "length": 2833,
+            "sha256": "2b96f4a1223c531ab9b84a6cad5b2624b20f9d0ea60dc43c5de9235a148f1214"
+          }
+        },
+        {
+          "path": "config/paxi/resourcepacks/KxCraft-Mods-Espanol.zip",
+          "mode": "install-if-missing",
+          "source": {
+            "url": "https://raw.githubusercontent.com/Francho2002/kxcraft/d41f193beb76f7cc7526c4d00c188310d3fe1d00/distribution-v1/updater/content/payloads/paxi/KxCraft-Mods-Espanol.zip",
+            "length": 141728,
+            "sha256": "2442084f772da37a58c19c7bfcd6fd681bbcf179a7a172f59f7c530142970950"
+          }
+        },
+        {
+          "path": "config/NoChatReports/NCR-Encryption.json",
+          "mode": "merge",
+          "format": "json",
+          "operations": [
+            {
+              "op": "set",
+              "path": "/showEncryptionButton",
+              "value": false
             }
           ]
         }
       ]
     },
     "resourcepacks": {
-      "revision": "r0",
-      "entries": []
+      "revision": "r1",
+      "entries": [
+        {
+          "path": "resourcepacks/KxCraft-SimpleVoiceChat-es_ar.zip",
+          "mode": "install-if-missing",
+          "source": {
+            "url": "https://raw.githubusercontent.com/Francho2002/kxcraft/d41f193beb76f7cc7526c4d00c188310d3fe1d00/distribution-v1/updater/content/payloads/resourcepacks/KxCraft-SimpleVoiceChat-es_ar.zip",
+            "length": 23999,
+            "sha256": "c37f5e733535f86dc5ed343b94a321b7463f42ab2c56fa2bc64ef7d73587db3c"
+          }
+        }
+      ]
     }
   }
 }
