@@ -132,7 +132,7 @@ function Get-ResourcePackProvider([string]$Url, [string]$Relative) {
             return 'curseforge'
         }
         'raw.githubusercontent.com' {
-            Assert ($decoded -ceq '/Francho2002/kxcraft/a26a1334c7e2dc64545d66f8f4042fba0d0f4fa6/distribution-v1/updater/content/payloads/paxi/resourcepacks/KxCraft-MineColonies-Localization-Fase03.zip') "MineColonies localization URL must pin the approved immutable KxCraft payload: $Relative"
+            Assert ($decoded -ceq '/Francho2002/kxcraft/b9292aec5a9dcdce653b7a40611fc9695231fcb5/distribution-v1/updater/content/payloads/paxi/resourcepacks/KxCraft-MineColonies-Localization-Fase03.zip') "MineColonies localization URL must pin the approved immutable KxCraft payload: $Relative"
             return 'kxcraft'
         }
         default { throw "Unapproved resource-pack source host $($uri.Host): $Relative" }
