@@ -1,0 +1,8 @@
+name = "KxCraft MineColonies Localization Fase03"
+filename = "KxCraft-MineColonies-Localization-Fase03.zip"
+side = "client"
+
+[download]
+url = "https://raw.githubusercontent.com/Francho2002/kxcraft/819594ec712f06cd44c7d48dc61064b271105417/distribution-v1/updater/content/payloads/paxi/KxCraft-MineColonies-Localization-Fase03.zip"
+hash-format = "sha256"
+hash = "0b3ce342aaf3b9c1947326c775572dfeea9cfb9f8a33ba1e2913af72a4bfaccc"

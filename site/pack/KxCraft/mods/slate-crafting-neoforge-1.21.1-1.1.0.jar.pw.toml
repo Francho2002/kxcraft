@@ -1,0 +1,8 @@
+name = "Slate Crafting"
+filename = "slate-crafting-neoforge-1.21.1-1.1.0.jar"
+side = "client"
+
+[download]
+url = "https://edge.forgecdn.net/files/9187/721/slate-crafting-neoforge-1.21.1-1.1.0.jar"
+hash-format = "sha256"
+hash = "da0deba0c4e8edda8b7816f9642b2a9acc79f4f7cc12aa54dd7f383e1d676c8d"
