@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "sequence": 4,
+  "sequence": 5,
   "components": {
     "config": {
-      "revision": "r3",
+      "revision": "r4",
       "entries": [
         {
           "path": "config/slate/chat.json",
@@ -274,6 +274,18 @@
               "op": "set",
               "path": "/showEncryptionButton",
               "value": false
+            }
+          ]
+        },
+        {
+          "path": "config/litematica.json",
+          "mode": "merge",
+          "format": "json",
+          "operations": [
+            {
+              "op": "set",
+              "path": "/Hotkeys/openGuiSettings/keys",
+              "value": "LEFT_CONTROL,N"
             }
           ]
         }
