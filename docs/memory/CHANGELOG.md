@@ -1,3 +1,10 @@
+## 2026-12-17 — hotfix 1.0.25 publicado — retiro de Gadgets & Gizmos
+
+- Se retiró Gadgets & Gizmos de Packwiz cliente y del servidor; el JAR quedó archivado y verificado por SHA-256. Loconautics permanece fuera.
+- FTB Chunks vuelve a escala 1.5 para minimapa y 0.75 para texto, mediante merge selectivo firmado.
+- Packwiz 225/230, Updater seq39, contenido seq7/r6. Pages workflow `49976978641` SUCCESS y hashes HTTPS coincidentes.
+- Informe: `docs/distribution/KXCRAFT-1.0.25-GADGETS-GIZMOS-FTB-SCALES-HOTFIX-20261217.md`.
+
 ## 2026-12-16 — hotfix 1.0.25 publicado — retiro de Loconautics
 
 - Loconautics se retiró de Packwiz cliente y del servidor. Packwiz queda en 226 mods/231 entradas; manifiesto Updater 1.0.11 firmado en secuencia 38.

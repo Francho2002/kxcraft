@@ -1,3 +1,11 @@
+## 2026-12-17 — Gadgets & Gizmos retirado; escalas FTB restauradas
+
+- Packwiz 1.0.25 quedó en 225 mods/230 entradas; `index.toml` SHA-256 `cdafb8656c43d381c0487c821f29cc4ff7ddc009aa1873063953726b5b790a19`, `pack.toml` `ed067ab49314892dabe680b82df357f5bd0778a7e0c61de0ba0288d6798ef920`.
+- Updater 1.0.11 seq39 y contenido seq7/r6 firmados. Pages commit `8cf6991f8c5ae0a6713ca88e271afc367187a418`, workflow `49976978641` SUCCESS; siete archivos verificados por HTTPS con SHA-256 idéntico al candidato.
+- Gadgets & Gizmos retirado de Packwiz y del servidor. JAR preservado en `server/_desechos/KxCraft-1.0.25-Gadgets-Gizmos-removal-20261217/`; SHA-256 `708a48204c956b3c228653d5050a7df6efbe8b716ce5b6685966f74060782ca0`. Loconautics sigue fuera.
+- FTB escalas: minimapa 1.5 y texto 0.75; merge selectivo desde los valores forzados previos, conserva preferencias personalizadas.
+- Servidor detenido, sin arranque posterior. No se modificaron Prism ni el mundo. Informe: `docs/distribution/KXCRAFT-1.0.25-GADGETS-GIZMOS-FTB-SCALES-HOTFIX-20261217.md`.
+
 ## 2026-12-16 — Retiro de Loconautics publicado para cliente y servidor
 
 - Packwiz 1.0.25: 226 mods/231 entradas; `pack.toml` SHA-256 `8b710d56e42aba2e810b359670ce17b9526badb51f2ca802c2563b2b34b97435`; `index.toml` `28e8ec51602ee7e50b351fb3591202ca9e82f341189717da96a0634a376611db`.

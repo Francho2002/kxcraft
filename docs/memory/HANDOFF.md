@@ -1,3 +1,13 @@
+## Handoff vigente — hotfix Gadgets & Gizmos / FTB Chunks — 2026-12-17
+
+- Publicado en `main`: commit `8cf6991f8c5ae0a6713ca88e271afc367187a418`; Pages workflow `49976978641` terminó SUCCESS.
+- Packwiz 1.0.25: 225 mods/230 entradas. Updater 1.0.11 seq39; contenido seq7/config r6. Hashes de los siete manifiestos/archivos publicados verificados por HTTPS.
+- Gadgets & Gizmos no está en Packwiz ni `server/mods`. JAR archivado por hash en `server/_desechos/KxCraft-1.0.25-Gadgets-Gizmos-removal-20261217/`.
+- FTB Chunks: minimapa `scale=1.5d`, texto `font_scale=0.75d`; el merge firmado migra los dos valores anteriores y mantiene otras preferencias. Loconautics continúa fuera.
+- Servidor detenido; no iniciar como parte de este ciclo. Mundo y Prism intactos. El siguiente prelaunch de cliente consumirá la actualización.
+- No hubo validación en juego. Un test auxiliar antiguo conserva una expectativa fija de 202 mods; el verificador del candidato actualizado pasó con 225.
+- Informe: `docs/distribution/KXCRAFT-1.0.25-GADGETS-GIZMOS-FTB-SCALES-HOTFIX-20261217.md`.
+
 ## Handoff vigente — retiro de Loconautics en cliente y servidor — 2026-12-16
 
 - Packwiz 1.0.25 publicado con 226 mods/231 entradas; Updater 1.0.11, manifiesto firmado secuencia 38. Pages workflow `49960885618` SUCCESS.
