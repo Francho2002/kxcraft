@@ -1,8 +1,9 @@
 # Índice documental de KxCraft
 
 ## Estado operativo reciente
+- [KxCraft 1.0.25 — retiro de Loconautics en cliente y servidor (2026-12-16)](distribution/KXCRAFT-1.0.25-LOCONAUTICS-REMOVAL-HOTFIX-20261216.md) — Packwiz 226 mods/231 entradas, manifiesto firmado secuencia 38, Pages SUCCESS; JAR archivado con hash y mundo intacto.
 - [KxCraft 1.0.25 — configuración FTB Chunks y Updater 1.0.11 (2026-12-16)](distribution/KXCRAFT-1.0.25-FTBCHUNKS-CONFIG-HOTFIX-20261216.md) — secuencias 37/6, Packwiz 1.0.25/227; firmas, hashes y Pages SUCCESS.
-- [KxCraft 1.0.25 — candidato privado de retirada de Loconautics (2026-12-16)](../distribution-v1/private-update-manager/preparations/1.0.25-loconautics-removal-hotfix-20261216/candidate/reports/KXCRAFT-1.0.25-LOCONAUTICS-REMOVAL-HOTFIX-20261216.md) — 226 mods/231 entradas; no publicado por riesgo de desajuste cliente-servidor.
+- Registro histórico del candidato privado de retirada de Loconautics: supersedido por el informe final de hotfix enlazado arriba.
 
 - [KxCraft 1.0.25 — publicación (2026-12-14)](distribution/KXCRAFT-1.0.25-PUBLICATION-20261214.md) — Release `latest`, Packwiz 227 mods/232 entradas, Updater 1.0.9 secuencia 36 y contenido secuencia 5; firmas, hashes y Pages verificados. Runtime no probado.
 - [KxCraft 1.0.25 — delta del servidor aplicado (2026-12-14)](distribution/KXCRAFT-1.0.25-SERVER-DELTA-APPLIED-20261214.md) — cuatro JAR movidos por hash a `server/_desechos`; servidor permanece detenido; mundo y configuración intactos.

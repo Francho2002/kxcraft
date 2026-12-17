@@ -1,3 +1,10 @@
+## Handoff vigente — retiro de Loconautics en cliente y servidor — 2026-12-16
+
+- Packwiz 1.0.25 publicado con 226 mods/231 entradas; Updater 1.0.11, manifiesto firmado secuencia 38. Pages workflow `49960885618` SUCCESS.
+- Loconautics no está en `server/mods`; el JAR de 4.614.886 bytes se archivó en `server/_desechos/KxCraft-1.0.25-Loconautics-removal-20261216/` (SHA-256 `2cd0b33189b2ebdb3551b59aa8fb5cfef6b4b89d238b99b0185cf45bec05e5de`). Configuraciones preservadas en el mismo archivo.
+- Servidor detenido y no iniciado; 215 JAR activos. No se modificaron mundos. Los clientes recibirán la retirada al siguiente prelaunch.
+- Informe: `docs/distribution/KXCRAFT-1.0.25-LOCONAUTICS-REMOVAL-HOTFIX-20261216.md`.
+
 ## Handoff vigente — publicación FTB Chunks 1.0.25 — 2026-12-16
 
 - Updater 1.0.11 secuencia 37 y contenido secuencia 6/config r5 publicados; Packwiz permanece 1.0.25 con 227 mods/232 entradas. No hubo cambio de inventario.
@@ -6,11 +13,10 @@
 - Pages workflow `49953282739` terminó SUCCESS; ambos manifiestos, firmas, Packwiz y bundle se verificaron por HTTPS y SHA-256. No se inició Minecraft ni se tocó Prism, servidor o mundo.
 - Informe: `docs/distribution/KXCRAFT-1.0.25-FTBCHUNKS-CONFIG-HOTFIX-20261216.md`.
 
-## Hotfix privado 1.0.25 — retirada de Loconautics — 2026-12-16
+## Histórico — candidato privado de retirada de Loconautics — 2026-12-16
 
-- Candidato Packwiz preparado: 226 mods/231 entradas. Se quitó solo el metafile de Loconautics; Packwiz `pack.toml`/`index.toml` y el informe están en `distribution-v1/private-update-manager/preparations/1.0.25-loconautics-removal-hotfix-20261216/candidate/`.
-- No publicado ni firmado. El JAR sigue en el servidor y declara dependencia `BOTH`; no distribuir la retirada solo a clientes sin resolver la compatibilidad del servidor. La fuente local `site/pack/KxCraft` también está atrasada en 1.0.24; se usó el snapshot 1.0.25 que coincide con HTTPS.
-- No se tocaron servidor, Prism, mundo, Bootstrap ni Updater.
+El estado anterior fue reemplazado por el hotfix publicado. Ver el informe final.
+
 ## Handoff vigente — limpieza Sable del 2026-12-16
 
 - Se eliminaron del mundo detenido los cuatro subniveles activos de FranchoBro (`158b244d-...`, `c5b9b495-...`, `b890e02a-...`, `f45f94ca-...`). Quedó activo solo maticana23 (`65554155-7594-4057-89b2-a2b5aefbbbc0`).

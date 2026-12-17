@@ -1,3 +1,10 @@
+## 2026-12-16 — Retiro de Loconautics publicado para cliente y servidor
+
+- Packwiz 1.0.25: 226 mods/231 entradas; `pack.toml` SHA-256 `8b710d56e42aba2e810b359670ce17b9526badb51f2ca802c2563b2b34b97435`; `index.toml` `28e8ec51602ee7e50b351fb3591202ca9e82f341189717da96a0634a376611db`.
+- Updater 1.0.11, manifiesto firmado secuencia 38. Pages commit `8f98f7735f53eebfcb9788b8d26eacf5d1ba84a6`, workflow `49960885618` SUCCESS; firma y hashes HTTPS verificados.
+- JAR de Loconautics archivado fuera de `server/mods`; servidor detenido, 215 JAR activos. Datos del mundo intactos; no se inició el servidor. Los clientes lo retirarán en su próximo prelaunch.
+- Informe: `docs/distribution/KXCRAFT-1.0.25-LOCONAUTICS-REMOVAL-HOTFIX-20261216.md`.
+
 ## 2026-12-16 — Updater 1.0.11 y configuración FTB Chunks publicados
 
 - Updater 1.0.11 secuencia 37 y contenido secuencia 6/config r5; Packwiz sigue en 1.0.25/227, sin cambios de mods.
@@ -6,11 +13,10 @@
 - Pages workflow `49953282739` terminó SUCCESS. Firmas RSA y hashes HTTPS de los manifiestos, bundle y Packwiz verificados.
 - Informe: `docs/distribution/KXCRAFT-1.0.25-FTBCHUNKS-CONFIG-HOTFIX-20261216.md`.
 
-## Hotfix privado 1.0.25 — retirada de Loconautics — 2026-12-16
+## Histórico — candidato privado de retirada de Loconautics — 2026-12-16
 
-- Candidato Packwiz preparado: 226 mods/231 entradas. Se quitó solo el metafile de Loconautics; Packwiz `pack.toml`/`index.toml` y el informe están en `distribution-v1/private-update-manager/preparations/1.0.25-loconautics-removal-hotfix-20261216/candidate/`.
-- No publicado ni firmado. El JAR sigue en el servidor y declara dependencia `BOTH`; no distribuir la retirada solo a clientes sin resolver la compatibilidad del servidor. La fuente local `site/pack/KxCraft` también está atrasada en 1.0.24; se usó el snapshot 1.0.25 que coincide con HTTPS.
-- No se tocaron servidor, Prism, mundo, Bootstrap ni Updater.
+Este estado quedó superado por el hotfix publicado. Ver `docs/distribution/KXCRAFT-1.0.25-LOCONAUTICS-REMOVAL-HOTFIX-20261216.md`.
+
 # 2026-12-16 — Limpieza de subniveles Sable
 
 - Retiradas cuatro entidades activas pertenecientes a FranchoBro y sus referencias operativas. Solo permanece el subnivel protegido de maticana23; ver `docs/distribution/KXCRAFT-SABLE-ENTITIES-CLEANUP-20261216.md`.

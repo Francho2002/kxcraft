@@ -1,8 +1,13 @@
-## 2026-12-16 — hotfix privado 1.0.25 — retirada de Loconautics — 2026-12-16
+## 2026-12-16 — hotfix 1.0.25 publicado — retiro de Loconautics
 
-- Candidato Packwiz preparado: 226 mods/231 entradas. Se quitó solo el metafile de Loconautics; Packwiz `pack.toml`/`index.toml` y el informe están en `distribution-v1/private-update-manager/preparations/1.0.25-loconautics-removal-hotfix-20261216/candidate/`.
-- No publicado ni firmado. El JAR sigue en el servidor y declara dependencia `BOTH`; no distribuir la retirada solo a clientes sin resolver la compatibilidad del servidor. La fuente local `site/pack/KxCraft` también está atrasada en 1.0.24; se usó el snapshot 1.0.25 que coincide con HTTPS.
-- No se tocaron servidor, Prism, mundo, Bootstrap ni Updater.
+- Loconautics se retiró de Packwiz cliente y del servidor. Packwiz queda en 226 mods/231 entradas; manifiesto Updater 1.0.11 firmado en secuencia 38.
+- JAR y configuración del servidor quedaron archivados por hash; mundo intacto y servidor detenido. Pages workflow `49960885618` SUCCESS.
+- Informe: `docs/distribution/KXCRAFT-1.0.25-LOCONAUTICS-REMOVAL-HOTFIX-20261216.md`.
+
+## Histórico — candidato privado 1.0.25 — retirada de Loconautics
+
+Estado previo a la autorización de publicación; quedó reemplazado por el hotfix final documentado en `docs/distribution/KXCRAFT-1.0.25-LOCONAUTICS-REMOVAL-HOTFIX-20261216.md`.
+
 ## 2026-12-16 — Configuración FTB Chunks y Updater 1.0.11
 
 - Publicados Updater 1.0.11 secuencia 37 y manifiesto de contenido secuencia 6/config r5; Packwiz 1.0.25/227 sin cambios.
