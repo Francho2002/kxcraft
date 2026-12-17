@@ -716,11 +716,6 @@ hash = "b49d64e495ea1322b2be203e7dce3bf455e767ffe094c8a82e4627449ed4e2ce"
 metafile = true
 
 [[files]]
-file = "mods/loconautics-0.1.3BETA.jar.pw.toml"
-hash = "285914b517b69f3d03158605578a90b50d93ba8323479b8d89cc98c2d84f39a1"
-metafile = true
-
-[[files]]
 file = "mods/lootr-neoforge-1.21.1-1.11.38.127.jar.pw.toml"
 hash = "ae71f895de7cc1f33337adff05cde4d4555898cc0e2a0fd9da04b90b81e9c2e1"
 metafile = true
