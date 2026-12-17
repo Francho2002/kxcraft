@@ -846,7 +846,8 @@ function Invoke-KxSnbtContentMerge([string]$Text, [object[]]$Operations) {
             if ($insertAt -le $minimap.End) { $minimap.End++ }
             continue
         }
-        if ($op -cnotin @('list-add', 'list-remove') -or $key -cnotin @('minimap.info_order', 'minimap.info_hidden') -or !$operation.PSObject.Properties['value'] -or [string]$operation.value -cne 'ftbchunks:biome') { throw 'SNBT selective merge permits only the approved FTB Chunks minimap values and biome-list operations.' }
+        $listValue = if ($operation.PSObject.Properties['value']) { [string]$operation.value } else { '' }
+        if ($op -cnotin @('list-add', 'list-remove') -or $key -cnotin @('minimap.info_order', 'minimap.info_hidden') -or !$operation.PSObject.Properties['value'] -or $listValue -cnotin @('ftbchunks:biome', 'ftbchunks:fps')) { throw 'SNBT selective merge permits only the approved FTB Chunks biome and FPS list operations.' }
         $property = if ($key -ceq 'minimap.info_order') { 'info_order' } else { 'info_hidden' }
         $indexes = Get-KxSnbtMinimapPropertyIndexes $lines $minimap.Start $minimap.End $property
         if ($indexes.Count -gt 1) { throw "SNBT $key list is duplicated; preserving the file." }
@@ -856,9 +857,9 @@ function Invoke-KxSnbtContentMerge([string]$Text, [object[]]$Operations) {
         $depth = 0; $listEnd = -1
         for ($i = $listStart; $i -lt $minimap.End; $i++) { $depth += Get-KxSnbtLineDepthDelta $lines[$i].Core ([char]'[') ([char]']'); if ($depth -lt 0) { throw "SNBT $key list is malformed; preserving the file." }; if ($depth -eq 0) { $listEnd = $i; break } }
         if ($listEnd -le $listStart) { throw "SNBT $key list is unterminated; preserving the file." }
-        $items = [Collections.Generic.List[int]]::new(); $itemPattern = '^(?<indent>\s*)"ftbchunks:biome"\s*(?<comment>#.*)?$'
+        $items = [Collections.Generic.List[int]]::new(); $itemPattern = '^(?<indent>\s*)"' + [regex]::Escape($listValue) + '"\s*(?<comment>#.*)?$'; $itemTokenPattern = [regex]::Escape($listValue)
         for ($i = $listStart + 1; $i -lt $listEnd; $i++) {
-            if ($lines[$i].Core -match 'ftbchunks:biome') { if ($lines[$i].Core -cmatch $itemPattern) { $items.Add($i) } else { throw "SNBT $key contains an unsupported inline biome value; preserving the file." } }
+            if ($lines[$i].Core -match $itemTokenPattern) { if ($lines[$i].Core -cmatch $itemPattern) { $items.Add($i) } else { throw "SNBT $key contains an unsupported inline $listValue value; preserving the file." } }
         }
         if ($op -ceq 'list-remove') {
             for ($i = $items.Count - 1; $i -ge 0; $i--) {
@@ -868,7 +869,7 @@ function Invoke-KxSnbtContentMerge([string]$Text, [object[]]$Operations) {
             }
             continue
         }
-        if ($items.Count -gt 1) { throw "SNBT $key contains duplicate biome entries; preserving the file." }
+        if ($items.Count -gt 1) { throw "SNBT $key contains duplicate $listValue entries; preserving the file." }
         if ($items.Count -eq 1) { continue }
         $indent = "`t`t"
         for ($i = $listStart + 1; $i -lt $listEnd; $i++) { if ($lines[$i].Core -match '^(?<indent>\s*)"') { $indent = $Matches.indent; break } }
@@ -1059,7 +1060,7 @@ function Assert-KxContentEntry([object]$Entry, [string]$Component) {
                     $minimum = if ($snbtKey -ceq 'font_scale') { 0.1 } else { 0.25 }; $maximum = if ($snbtKey -ceq 'font_scale') { 5.0 } else { 4.0 }
                     if ($snbtNumber -lt $minimum -or $snbtNumber -gt $maximum) { throw "SNBT scalar value is outside the supported range for $path." }
                 } elseif ($snbtOp -cin @('list-add','list-remove')) {
-                    if ($snbtKey -cnotin @('minimap.info_order','minimap.info_hidden') -or $snbtValue -cne 'ftbchunks:biome') { throw "Malformed SNBT biome-list operation for $path." }
+                    if ($snbtKey -cnotin @('minimap.info_order','minimap.info_hidden') -or $snbtValue -cnotin @('ftbchunks:biome','ftbchunks:fps')) { throw "Malformed SNBT biome/FPS list operation for $path." }
                 } else { throw "Unsupported SNBT operation for $path." }
             } else {
                 $allowedOperation = @('op', 'path', 'value', 'expected', 'onMismatch')

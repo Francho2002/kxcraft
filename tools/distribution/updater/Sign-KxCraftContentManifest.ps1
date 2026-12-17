@@ -73,6 +73,8 @@ $approvedManagedFilesSha256 = @(
     'c94b62bab5c6f742b9ccac317b75d7b79010d5bd971f98cd3b07afcc9278588e' # previously reviewed content validator
     'a9adf32fd482e6b1a77dfcec484f45bf1d4e95563a2bb74c8ef0f3cc9562e833' # Updater 1.0.7 validator with selective FTB Chunks SNBT support
     '20b590f27fcefa4a0e212998a7882cc1d95a80cf572c9cb968a18a429508466b' # Updater 1.0.7 Hotfix 3 validator: bounded servers.dat migration and approved FTB minimap operations
+    '186af2a91c6d6c5c4ae2bafe905c0372a324a3adaf14e66067289383b4731d0e' # Updater 1.0.8 helper pinned by the currently published sequence 35
+    '76fabfb5c29351a562c00fd5ff4cdd1abd5fb36ce7255fd04e89b6684797bc65' # Updater 1.0.10 helper: one-time FTB defaults migration and explicit FPS visibility
 )
 $managedBytes = [IO.File]::ReadAllBytes($managedFull)
 $managedHash = [Security.Cryptography.SHA256]::Create()

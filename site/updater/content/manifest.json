@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "sequence": 5,
+  "sequence": 6,
   "components": {
     "config": {
-      "revision": "r4",
+      "revision": "r5",
       "entries": [
         {
           "path": "config/slate/chat.json",
@@ -227,13 +227,31 @@
           "operations": [
             {
               "op": "set",
+              "expected": "1.0d",
+              "onMismatch": "skip",
               "key": "font_scale",
+              "value": "0.5d"
+            },
+            {
+              "op": "set",
+              "expected": "0.75d",
+              "onMismatch": "skip",
+              "key": "font_scale",
+              "value": "0.5d"
+            },
+            {
+              "op": "set",
+              "expected": "1.75d",
+              "onMismatch": "skip",
+              "key": "minimap.scale",
               "value": "1.0d"
             },
             {
               "op": "set",
+              "expected": "1.5d",
+              "onMismatch": "skip",
               "key": "minimap.scale",
-              "value": "1.75d"
+              "value": "1.0d"
             },
             {
               "op": "list-remove",
@@ -244,6 +262,16 @@
               "op": "list-add",
               "key": "minimap.info_hidden",
               "value": "ftbchunks:biome"
+            },
+            {
+              "op": "list-add",
+              "key": "minimap.info_order",
+              "value": "ftbchunks:fps"
+            },
+            {
+              "op": "list-remove",
+              "key": "minimap.info_hidden",
+              "value": "ftbchunks:fps"
             }
           ]
         },
