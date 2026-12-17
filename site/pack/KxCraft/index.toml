@@ -116,11 +116,6 @@ hash = "00fa3f38d9f02629b08ceb99830020f20a89294e0b1e20154931031aceaf0d61"
 metafile = true
 
 [[files]]
-file = "mods/bits_n_tracks-3.0.4.jar.pw.toml"
-hash = "88c95e47484fe3cf7cf6661f8e9605622544a7726cbc206f062d1e1aeed0ec8f"
-metafile = true
-
-[[files]]
 file = "mods/blockui-1.0.209-1.21.1.jar.pw.toml"
 hash = "dffdae0a4553ef383dcb54bf8bf413c175232edce767715077f5a563a68218af"
 metafile = true
@@ -273,11 +268,6 @@ metafile = true
 [[files]]
 file = "mods/create_copper_and_zinc-2.0.0-neoforge-1.21.1.jar.pw.toml"
 hash = "efded516fb8b4712b50a939e3144396518a8e14587750b3fc7c4a7cd93017984"
-metafile = true
-
-[[files]]
-file = "mods/create_flight_control-neoforge-0.8.3.jar.pw.toml"
-hash = "44321dd1f2edd65393da96fcef670ab93ed43a08892fcaa088d19e0390cf507e"
 metafile = true
 
 [[files]]
