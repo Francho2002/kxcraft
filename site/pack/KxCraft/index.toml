@@ -116,6 +116,11 @@ hash = "00fa3f38d9f02629b08ceb99830020f20a89294e0b1e20154931031aceaf0d61"
 metafile = true
 
 [[files]]
+file = "mods/bits_n_tracks-3.0.4.jar.pw.toml"
+hash = "88c95e47484fe3cf7cf6661f8e9605622544a7726cbc206f062d1e1aeed0ec8f"
+metafile = true
+
+[[files]]
 file = "mods/blockui-1.0.209-1.21.1.jar.pw.toml"
 hash = "dffdae0a4553ef383dcb54bf8bf413c175232edce767715077f5a563a68218af"
 metafile = true
@@ -141,8 +146,23 @@ hash = "1991e5486085e23d153d9d144e645073c8fdcd40092ecdd30e823f8b42a62bc9"
 metafile = true
 
 [[files]]
+file = "mods/cbc_at_Neoforge_1.21.1_0.1.4c.jar.pw.toml"
+hash = "877033a5e826898ed341e2652cd015bf8d87caba8e301de1744fb080480050de"
+metafile = true
+
+[[files]]
+file = "mods/cbc_going_ballistic-0.3.1.jar.pw.toml"
+hash = "3630d56c3a9a0ace90aefddf009bd0cf6b5c1add16920d55d62aaaffb5fae766"
+metafile = true
+
+[[files]]
 file = "mods/cbcmodernwarfare-0.0.6v+mc.1.21.1-neoforge.jar.pw.toml"
 hash = "377e0f68429373f4da93dd268e4171f2b50bbb24142590e20375d3c50ab0b151"
+metafile = true
+
+[[files]]
+file = "mods/CBCmoreshells-1.5.1.jar.pw.toml"
+hash = "9d60f8c0eb7c7fe0da876129cab969d3f34068c9b267a416502df566f8aa5bf7"
 metafile = true
 
 [[files]]
@@ -271,6 +291,11 @@ hash = "efded516fb8b4712b50a939e3144396518a8e14587750b3fc7c4a7cd93017984"
 metafile = true
 
 [[files]]
+file = "mods/create_flight_control-neoforge-0.8.3.jar.pw.toml"
+hash = "44321dd1f2edd65393da96fcef670ab93ed43a08892fcaa088d19e0390cf507e"
+metafile = true
+
+[[files]]
 file = "mods/create_furnitures-1.1.2-neoforge-1.21.1.jar.pw.toml"
 hash = "cc7e5066c13d33012f7f22b1bd12e489433e1262838c9c36c1d1ce73021f9592"
 metafile = true
@@ -363,6 +388,11 @@ metafile = true
 [[files]]
 file = "mods/createadditionallogistics-1.21.1-1.4.5.jar.pw.toml"
 hash = "62c2267acf1efd5511bb4912a7f7b7899d445ecac67a1411ca5c5e7cfc7018b5"
+metafile = true
+
+[[files]]
+file = "mods/createarms-1.0.0.jar.pw.toml"
+hash = "452594883d0bdbe3dad6baf25b38a4174c24a5b0e92bda942333b1e013c8d0fb"
 metafile = true
 
 [[files]]
@@ -590,6 +620,10 @@ file = "mods/fusion-1.3.16-neoforge-mc1.21.1.jar.pw.toml"
 hash = "cb34b6ef5f2b36d4de1529d51e48e4eece9fa4cc8a3c6654f336ba10731f579c"
 metafile = true
 
+[[files]]
+file = "mods/gadgets-and-gizmos-bundled-2.0.0-Pre-Release-5.jar.pw.toml"
+hash = "99f89606f7976f453fe1ccabba671172790ca29a82157bb9c291467ebfe82767"
+metafile = true
 
 [[files]]
 file = "mods/geckolib-neoforge-1.21.1-4.9.3.jar.pw.toml"
@@ -699,6 +733,11 @@ metafile = true
 [[files]]
 file = "mods/lithium-neoforge-0.15.4+mc1.21.1.jar.pw.toml"
 hash = "b49d64e495ea1322b2be203e7dce3bf455e767ffe094c8a82e4627449ed4e2ce"
+metafile = true
+
+[[files]]
+file = "mods/loconautics-0.1.3BETA.jar.pw.toml"
+hash = "285914b517b69f3d03158605578a90b50d93ba8323479b8d89cc98c2d84f39a1"
 metafile = true
 
 [[files]]
@@ -1111,34 +1150,3 @@ metafile = true
 file = "config/kxcraft-official-shader.txt"
 hash-format = "sha256"
 hash = "9ebbd2e4fcc168ab5cefa9137e88c39f233800b70de6165c9dce40a8ba2c8927"
-
-[[files]]
-file = "mods/entity_model_features-3.3.16-1.21-neoforge.jar.pw.toml"
-hash = "c4abd055bc0777930b1065644ebd82b15f4cac28f4bb3dfa98f2db92f9c1ab33"
-metafile = true
-
-[[files]]
-file = "mods/entity_texture_features-7.2.9-1.21-neoforge.jar.pw.toml"
-hash = "7700372616e81f135438fa82c9e8afc94238ce62e4f1375467f6bb2f8b5639a1"
-metafile = true
-
-[[files]]
-file = "config/paxi/resourcepacks/FreshAnimations-v1.11.2.zip.pw.toml"
-hash = "b0855f7f6d2992dbbd2891528844e78aabf27f3bb5bf7facaf49a0bc70ab71ab"
-hash-format = "sha256"
-metafile = true
-
-[[files]]
-file = "config/paxi/resourcepacks/FreshColonists-v3.0.zip.pw.toml"
-hash = "2c685c7646d018ac2947201e1715b720343ecd38786bfc38afc9a07c83e0ab32"
-hash-format = "sha256"
-metafile = true
-[[files]]
-file = "mods/slate-crafting-neoforge-1.21.1-1.1.0.jar.pw.toml"
-hash = "6b577322b78296440a4efd614704607f91854407514f33840a2a0bc6ee97689c"
-metafile = true
-
-[[files]]
-file = "config/paxi/resourcepacks/KxCraft-MineColonies-Localization-Fase03.zip.pw.toml"
-hash = "36927a9b5558e3ff803a7854cf758e53000ff7c518066388864a82954baaf32d"
-metafile = true

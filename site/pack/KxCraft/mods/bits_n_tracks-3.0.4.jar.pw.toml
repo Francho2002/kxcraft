@@ -1,0 +1,8 @@
+name = "Create: Bits n Tracks Community Edition"
+filename = "bits_n_tracks-3.0.4.jar"
+side = "client"
+
+[download]
+url = "https://cdn.modrinth.com/data/g9koB07q/versions/8PAIGbq2/bits_n_tracks-3.0.4.jar"
+hash-format = "sha256"
+hash = "6b9d27be34ae524867fd16d76745d23582ecc0fc12ee9067466748ecf44ca645"
