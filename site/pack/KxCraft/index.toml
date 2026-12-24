@@ -408,11 +408,6 @@ hash = "1d2dfdc3ad3f63d311c7c93e4bf59bc9f43312f4832e2c79f45d530a35f53721"
 metafile = true
 
 [[files]]
-file = "mods/createclothes-1.0-1.21.1.jar.pw.toml"
-hash = "44a9b53ec9aeed0065f4afa22b49057ba0261e3aa4c3fd297d50453ce9afbfef"
-metafile = true
-
-[[files]]
 file = "mods/createcobblestone-1.4.9+neoforge-1.21.1-130.jar.pw.toml"
 hash = "8d123f8999e9b06051cca46a36be2bfdbf545c32408f230bbb17f454bbf5f5dc"
 metafile = true
@@ -548,6 +543,12 @@ hash = "0ef58a3a9d01aca08da933d22184b93e115e7f9c9d3081f1cd5f0626bd291277"
 metafile = true
 
 [[files]]
+file = "mods/emi-1.1.24+1.21.1+neoforge.jar.pw.toml"
+hash = "1c56052de62be72b61067840197038583a71b12ce1da6bdab0a10edfbf7956b5"
+hash-format = "sha256"
+metafile = true
+
+[[files]]
 file = "mods/emotecraft-for-MC1.21.1-2.4.12-neoforge.jar.pw.toml"
 hash = "3dff9f6951d72928dfec7f1f2d6cc5720c2907ca9ea184deecc20a3fbb7c33aa"
 metafile = true
@@ -595,11 +596,6 @@ metafile = true
 [[files]]
 file = "mods/festiveskies-1.1.0.jar.pw.toml"
 hash = "a7596e969041c9007166f1e520a3305c5a165a67a8318904e3cb4a6ad2a5dfeb"
-metafile = true
-
-[[files]]
-file = "mods/Fieldframe-1.21.1-neoforge-0.2.3.jar.pw.toml"
-hash = "db1c35024dc38ce18e5a694a088fc090fa60a5c4a6bdb7ea0846df813d36a4e1"
 metafile = true
 
 [[files]]
@@ -770,6 +766,12 @@ metafile = true
 [[files]]
 file = "mods/minecolonies-1.1.1403-1.21.1.jar.pw.toml"
 hash = "9861f843f0a94a0b84b4ae7fb54f5b8eeb10a22bd5a8d5b10ebc2156963c995f"
+metafile = true
+
+[[files]]
+file = "mods/minecolonies-emi-integration-1.21.1-neoforge-1.0.0.jar.pw.toml"
+hash = "89db77bb548b7bc4b676f3a6f734d95e38aa1824e9482ca0eb7b595c94fe119b"
+hash-format = "sha256"
 metafile = true
 
 [[files]]
@@ -1018,11 +1020,6 @@ hash = "5d07976523b9e7c2a83f183dd8418916958147198f492773e3e43c35b80d0c9f"
 metafile = true
 
 [[files]]
-file = "mods/sophisticatedstorage-1.21.1-1.6.19.2234.jar.pw.toml"
-hash = "43d53bdcc9972ee3cd51c3b4b3f9fbc25f275b20e9a6c55b6d959df593f09bdb"
-metafile = true
-
-[[files]]
 file = "mods/sound-physics-aeronautics-2.0.1.jar.pw.toml"
 hash = "346a1dea65b08b90f09c4793fcbbcbc125d3ea8c06726de0f2ad350d74d5272c"
 metafile = true
@@ -1162,3 +1159,4 @@ file = "shaderpacks/MakeUp-UltraFast-9.6.zip.pw.toml"
 hash-format = "sha256"
 hash = "5582f1c13b4ad2dd4762c08c9c0b3fc2f69e3ef45894b9b328dc5611161d2e83"
 metafile = true
+

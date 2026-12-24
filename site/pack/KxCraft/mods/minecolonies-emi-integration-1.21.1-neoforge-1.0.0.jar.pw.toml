@@ -1,0 +1,8 @@
+name = "MineColonies EMI Integration"
+filename = "minecolonies-emi-integration-1.21.1-neoforge-1.0.0.jar"
+side = "client"
+
+[download]
+url = "https://edge.forgecdn.net/files/8220/794/minecolonies-emi-integration-1.21.1-neoforge-1.0.0.jar"
+hash-format = "sha256"
+hash = "44ac05c269011190d5da5501e959fdc20e2d4c927ede2927e588c1fa0c4eeb7e"

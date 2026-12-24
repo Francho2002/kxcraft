@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "state": "PUBLISHED",
-  "releaseVersion": "1.0.25",
+  "releaseVersion": "1.0.26",
   "packTomlUrl": "https://francho2002.github.io/kxcraft/pack/KxCraft/pack.toml",
-  "packTomlSha256": "af1e0b958e20b42be7c2cf558eb936f3aa4f9e64cd8f2e43fb58f720391b4ca8",
-  "packwizSha256": "2313b4a4956d5cf66e9432ff1bd895d883bd9cf25f45fc4187a81e46cefbab48",
-  "modCount": 227,
-  "indexEntryCount": 232,
+  "packTomlSha256": "6a77daa926d44ccff1a87535bc8e4499945f50946cf3dbc995e8027cdd631810",
+  "packwizSha256": "27955dcaa13bf5aff195a450dbf7e03df037e3eb83715aac9fa8d922fd9cec1b",
+  "modCount": 226,
+  "indexEntryCount": 231,
   "downloadableGitHubModCount": 22,
   "downloadableModrinthModCount": 157,
-  "downloadableCurseForgeModCount": 48,
+  "downloadableCurseForgeModCount": 47,
   "zipSeededPreservedModCount": 0,
   "rawBinaryCommit": "2c0785315fb735ef86dac464f600b79b31721c97",
   "exactSourceBlockerCount": 0,
-  "sourceMapSha256": "3585e22a6e931a7422aad78f0c8a4cc90a5bc6f30fb57e7c5d9433a3cc5a1490",
+  "sourceMapSha256": "b508932dce09dc8adc0bd9629689d5d4f425afb7fbf5fc1c0fb8bfef8aee897c",
   "packageFileName": "KxCraft.zip",
   "packageVersion": "1.0.25",
   "packageUrl": "https://github.com/Francho2002/kxcraft/releases/download/kxc-1.0.25-final/KxCraft.zip",
@@ -25,3 +25,4 @@
   "shaderCount": 1,
   "resourcePackCount": 3
 }
+
