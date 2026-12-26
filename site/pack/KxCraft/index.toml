@@ -1157,12 +1157,12 @@ metafile = true
 
 [[files]]
 file = "mods/ColonyWorks-0.4.0-kxcraft.jar.pw.toml"
-hash = "9e1b2de92db1101909a193481facb5d68ad605b29337df76704b7373d2dd8548"
+hash = "fdfb53649b1d06f1f57e3f213f4afe430b324567e5ca36250c68a091f7413b50"
 metafile = true
 
 [[files]]
 file = "mods/StructurizeCompat-1.2.7-kxcraft.jar.pw.toml"
-hash = "f747326373f2d089fb9cb66e99a51cd808942e740b5a6d186a1db019214bd04b"
+hash = "7d5cfb1ffbbd28fe08627a80f60dc6138f55201f486d3acfc0749ec73cc649ec"
 metafile = true
 
 [[files]]

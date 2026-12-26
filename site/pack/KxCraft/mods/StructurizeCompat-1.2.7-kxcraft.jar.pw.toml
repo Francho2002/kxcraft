@@ -1,6 +1,6 @@
 name = "StructurizeCompat"
 filename = "StructurizeCompat-1.2.7-kxcraft.jar"
-side = "both"
+side = "client"
 
 [download]
 url = "https://raw.githubusercontent.com/Francho2002/kxcraft/ff64140af34e3ce20cbc8d98432041313375ad23/binaries/mods/StructurizeCompat-1.2.7-kxcraft.jar"
