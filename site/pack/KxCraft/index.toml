@@ -353,8 +353,8 @@ hash = "9ec57098868b498aab3119f229ff062b97b235b2fc94c8752e861421684738fa"
 metafile = true
 
 [[files]]
-file = "mods/create-aeronautics-bundled-1.21.1-1.3.2.jar.pw.toml"
-hash = "860938626c96448dc943375f94f411557cb3ecdc9580b120e370b411a05a3c34"
+file = "mods/create-aeronautics-bundled-1.21.1-1.3.3.jar.pw.toml"
+hash = "539f5bdb8afe697b2c0d822655df976e3101b5d29a63f532c27ab88437b73591"
 metafile = true
 
 [[files]]
@@ -739,8 +739,8 @@ hash = "b49d64e495ea1322b2be203e7dce3bf455e767ffe094c8a82e4627449ed4e2ce"
 metafile = true
 
 [[files]]
-file = "mods/loconautics-0.1.3BETA.jar.pw.toml"
-hash = "285914b517b69f3d03158605578a90b50d93ba8323479b8d89cc98c2d84f39a1"
+file = "mods/loconautics-0.1.5BETA.jar.pw.toml"
+hash = "6b1209ae8d1f48d9386304b200d6c9793c49889c8b5357f5679ab2cf70d27d75"
 metafile = true
 
 [[files]]
