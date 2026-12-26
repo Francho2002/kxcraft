@@ -208,8 +208,8 @@ hash = "fd68319f6c1be2c6059faf1695b631e05c0040e6bc11259296cd61127fa4fccc"
 metafile = true
 
 [[files]]
-file = "mods/copycats-3.0.9+mc.1.21.1-neoforge.jar.pw.toml"
-hash = "dd7ff45cc3433a8ed10df82da876b00dfd6f5db10a36abbd56137a5ccd5264c5"
+file = "mods/copycats-3.0.11+mc.1.21.1-neoforge.jar.pw.toml"
+hash = "9428dace3b50c90f57b1a826b0d4d9f7cd106735908606004416ddbd741299f9"
 metafile = true
 
 [[files]]
