@@ -1,0 +1,8 @@
+name = "ColonyWorks"
+filename = "ColonyWorks-0.4.0-kxcraft.jar"
+side = "both"
+
+[download]
+url = "https://raw.githubusercontent.com/Francho2002/kxcraft/ff64140af34e3ce20cbc8d98432041313375ad23/binaries/mods/ColonyWorks-0.4.0-kxcraft.jar"
+hash-format = "sha256"
+hash = "11b47e7dceb3147fd52dfe051db92e877e74d49185cfea1488a3537f721f7135"

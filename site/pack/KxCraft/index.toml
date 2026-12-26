@@ -508,11 +508,6 @@ hash = "0e4f89480d0ed1ac2b325a169ec118ad42ca8a73d07b697611511204e964fd42"
 metafile = true
 
 [[files]]
-file = "mods/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar.pw.toml"
-hash = "8ccd3c99d8758574af7bdab178e0e1af1e97172111febe40c1e161db5c5541b5"
-metafile = true
-
-[[files]]
 file = "mods/DnDesires-1.21.1-2.3a-BETA.jar.pw.toml"
 hash = "9772696e510814f81e31004623b9177d2d048ceb5c11b7291b493c937bf02368"
 metafile = true
@@ -1158,4 +1153,19 @@ metafile = true
 file = "shaderpacks/MakeUp-UltraFast-9.6.zip.pw.toml"
 hash-format = "sha256"
 hash = "5582f1c13b4ad2dd4762c08c9c0b3fc2f69e3ef45894b9b328dc5611161d2e83"
+metafile = true
+
+[[files]]
+file = "mods/ColonyWorks-0.4.0-kxcraft.jar.pw.toml"
+hash = "9e1b2de92db1101909a193481facb5d68ad605b29337df76704b7373d2dd8548"
+metafile = true
+
+[[files]]
+file = "mods/StructurizeCompat-1.2.7-kxcraft.jar.pw.toml"
+hash = "f747326373f2d089fb9cb66e99a51cd808942e740b5a6d186a1db019214bd04b"
+metafile = true
+
+[[files]]
+file = "mods/DistantHorizons-3.5.0-1.21.1-fabric-neoforge.jar.pw.toml"
+hash = "44f2b8c4d7cdde7dec14d68d953c221e2edce2f068d9102386236b85a742b55e"
 metafile = true

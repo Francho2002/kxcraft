@@ -1,0 +1,8 @@
+name = "StructurizeCompat"
+filename = "StructurizeCompat-1.2.7-kxcraft.jar"
+side = "both"
+
+[download]
+url = "https://raw.githubusercontent.com/Francho2002/kxcraft/ff64140af34e3ce20cbc8d98432041313375ad23/binaries/mods/StructurizeCompat-1.2.7-kxcraft.jar"
+hash-format = "sha256"
+hash = "ac167ace4d32009ab43ed609a3807cbe294dbf1031ef7d9692279dff2fcbce9f"
