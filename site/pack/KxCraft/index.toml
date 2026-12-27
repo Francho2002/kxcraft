@@ -343,8 +343,8 @@ hash = "fb61f5844d10c67d9833424328d212c26bab73c073a80fd966678b6176188e22"
 metafile = true
 
 [[files]]
-file = "mods/Create_Warnautics-1.2.1-mc.1.21.1.jar.pw.toml"
-hash = "c811c372301280fccdbcf87f54a3fd631a2d6be380562b55cbd4de82167d5f40"
+file = "mods/Create_Warnautics-1.0.8+mc.1.21.1.jar.pw.toml"
+hash = "81f54aca49fce1b3ef8ed997c5e632a18034b07d6b19c04f0aa36f184a555b15"
 metafile = true
 
 [[files]]
@@ -353,8 +353,8 @@ hash = "9ec57098868b498aab3119f229ff062b97b235b2fc94c8752e861421684738fa"
 metafile = true
 
 [[files]]
-file = "mods/create-aeronautics-bundled-1.21.1-1.3.3.jar.pw.toml"
-hash = "539f5bdb8afe697b2c0d822655df976e3101b5d29a63f532c27ab88437b73591"
+file = "mods/create-aeronautics-bundled-1.21.1-1.3.1.jar.pw.toml"
+hash = "971517c24dcece089c99e3463b58c5801a586a9f62e318e8eb9e4625ca5487a4"
 metafile = true
 
 [[files]]
