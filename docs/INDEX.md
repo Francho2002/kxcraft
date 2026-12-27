@@ -1,6 +1,8 @@
 # Índice documental de KxCraft
 
 ## Estado operativo reciente
+- [KxCraft 1.0.26 — JEI 19.44.0.405, hotfix cliente (2026-12-27)](distribution/KXCRAFT-1.0.26-JEI-19.44.0.405-HOTFIX-20261227.md) — Packwiz 228 mods/233 entradas, Updater 1.0.11 secuencia firmada 49. El JAR es client-only. Runtime de Minecraft pendiente.
+
 - [KxCraft 1.0.25 — retiro de Gadgets & Gizmos y restauración de escalas FTB (2026-12-17)](distribution/KXCRAFT-1.0.25-GADGETS-GIZMOS-FTB-SCALES-HOTFIX-20261217.md) — Packwiz 225/230, Updater seq39, contenido seq7/r6; Pages SUCCESS y hashes HTTPS coincidentes. Loconautics continúa fuera.
 - [KxCraft 1.0.25 — retiro de Loconautics en cliente y servidor (2026-12-16)](distribution/KXCRAFT-1.0.25-LOCONAUTICS-REMOVAL-HOTFIX-20261216.md) — Packwiz 226 mods/231 entradas, manifiesto firmado secuencia 38, Pages SUCCESS; JAR archivado con hash y mundo intacto.
 - [KxCraft 1.0.25 — configuración FTB Chunks y Updater 1.0.11 (2026-12-16)](distribution/KXCRAFT-1.0.25-FTBCHUNKS-CONFIG-HOTFIX-20261216.md) — secuencias 37/6, Packwiz 1.0.25/227; firmas, hashes y Pages SUCCESS.

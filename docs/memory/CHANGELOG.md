@@ -1,3 +1,10 @@
+## 2026-12-27 — hotfix cliente de JEI 19.44.0.405
+
+- Packwiz 1.0.26 cambia JEI 19.64.0.455 por 19.44.0.405. EMI y los demás mods permanecen sin cambios.
+- Updater 1.0.11 secuencia firmada 49; Packwiz conserva 228 mods/233 entradas. El JAR de JEI está marcado client-only.
+- No se probó Minecraft en runtime. Prism, servidor y mundo quedaron intactos.
+- Informe: `docs/distribution/KXCRAFT-1.0.26-JEI-19.44.0.405-HOTFIX-20261227.md`.
+
 ## 2026-12-17 — hotfix 1.0.25 publicado — retiro de Gadgets & Gizmos
 
 - Se retiró Gadgets & Gizmos de Packwiz cliente y del servidor; el JAR quedó archivado y verificado por SHA-256. Loconautics permanece fuera.

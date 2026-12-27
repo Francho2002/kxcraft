@@ -1,3 +1,7 @@
+## 2026-12-27 — JEI 19.44.0.405 publicado para el cliente
+
+Packwiz KxCraft 1.0.26 conserva 228 mods/233 entradas. JEI 19.64.0.455 se reemplazó por 19.44.0.405 con `side = "client"`. Updater 1.0.11 quedó en secuencia firmada 49. No se modificaron el servidor ni Prism. La regresión de inicio con Simulated 1.3.1 todavía requiere prueba en cliente. [Informe](../distribution/KXCRAFT-1.0.26-JEI-19.44.0.405-HOTFIX-20261227.md).
+
 ## 2026-12-17 — Gadgets & Gizmos retirado; escalas FTB restauradas
 
 - Packwiz 1.0.25 quedó en 225 mods/230 entradas; `index.toml` SHA-256 `cdafb8656c43d381c0487c821f29cc4ff7ddc009aa1873063953726b5b790a19`, `pack.toml` `ed067ab49314892dabe680b82df357f5bd0778a7e0c61de0ba0288d6798ef920`.

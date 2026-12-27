@@ -699,8 +699,8 @@ hash = "c4ec6f98b6def36a05c184f1b292769dab6f3e178f037d6e59afe1453294febe"
 metafile = true
 
 [[files]]
-file = "mods/jei-1.21.1-neoforge-19.64.0.455.jar.pw.toml"
-hash = "ece31f588956a837a45539cf3e234cbcce17a67054866ef3c76457d6785813ed"
+file = "mods/jei-1.21.1-neoforge-19.44.0.405.jar.pw.toml"
+hash = "247d37afe293bbc2186bc18580aee478136cfe67b7172234a5d35b25e6236de6"
 metafile = true
 
 [[files]]

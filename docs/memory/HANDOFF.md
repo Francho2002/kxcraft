@@ -1,3 +1,10 @@
+## Handoff vigente — JEI 19.44.0.405 cliente — 2026-12-27
+
+- Packwiz KxCraft 1.0.26 conserva 228 mods/233 entradas; Updater 1.0.11 secuencia 49, firma verificada.
+- JEI `19.64.0.455` fue reemplazado por `19.44.0.405` con distribución client-only. EMI y el resto del inventario no cambiaron.
+- No se inició Minecraft ni se modificó Prism, el servidor o el mundo. La prueba real de inicio del cliente sigue pendiente. El cambio es una medida ante el fallo del mixin JEI de Simulated 1.3.1, no una resolución de runtime confirmada.
+- Informe: `../distribution/KXCRAFT-1.0.26-JEI-19.44.0.405-HOTFIX-20261227.md`.
+
 ## Handoff vigente — hotfix Gadgets & Gizmos / FTB Chunks — 2026-12-17
 
 - Publicado en `main`: commit `8cf6991f8c5ae0a6713ca88e271afc367187a418`; Pages workflow `49976978641` terminó SUCCESS.
