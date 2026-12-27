@@ -38,11 +38,6 @@ hash = "9eb55d327c1015a6abab05a9bbcf48ed9ca2d66a8c2c7db0c8cd5b8412fd6278"
 metafile = true
 
 [[files]]
-file = "mods/aerocouriers-0.3.3.jar.pw.toml"
-hash = "a849d5e0725170cc7695d1deedf089d21c0c4d2b39525419a8606eb8c93dfd70"
-metafile = true
-
-[[files]]
 file = "mods/aeroencasedpipe-1.0.7.jar.pw.toml"
 hash = "30ceb4f5c12111c09e44b171f3ec5c6112d6a3ee67b60a9f601304d76b8c4df2"
 metafile = true
@@ -739,11 +734,6 @@ hash = "b49d64e495ea1322b2be203e7dce3bf455e767ffe094c8a82e4627449ed4e2ce"
 metafile = true
 
 [[files]]
-file = "mods/loconautics-0.1.5BETA.jar.pw.toml"
-hash = "6b1209ae8d1f48d9386304b200d6c9793c49889c8b5357f5679ab2cf70d27d75"
-metafile = true
-
-[[files]]
 file = "mods/lootr-neoforge-1.21.1-1.11.38.127.jar.pw.toml"
 hash = "ae71f895de7cc1f33337adff05cde4d4555898cc0e2a0fd9da04b90b81e9c2e1"
 metafile = true
@@ -945,13 +935,13 @@ hash = "464a4689259cf0bd00ea22305aef111e89ed5845db2ea77c757de606ac329537"
 metafile = true
 
 [[files]]
-file = "mods/sable-neoforge-1.21.1-2.0.6.jar.pw.toml"
-hash = "2554db97b099ff265e839b7cea23f6ea41f6cd22507d9fee51ed9bf832a85474"
+file = "mods/sable-neoforge-1.21.1-2.0.3.jar.pw.toml"
+hash = "426f1fad9984a50b41913bc9af44a9471c7136eae057ae934872df44e5b7275a"
 metafile = true
 
 [[files]]
-file = "mods/sable-network-fix-0.1.0-dev.jar.pw.toml"
-hash = "ef28f539b2f44e41a611b16ecbc906d1c9dc9285a39528fcd747c8eadade54b6"
+file = "mods/sable-network-fix-0.1.1-dev.jar.pw.toml"
+hash = "9ffaf8f3c8e3c80ce0d91a57097d7de53eb892500c65926ca180a8e2ebac70a7"
 metafile = true
 
 [[files]]
