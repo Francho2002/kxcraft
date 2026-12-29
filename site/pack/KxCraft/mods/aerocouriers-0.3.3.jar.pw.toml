@@ -1,0 +1,8 @@
+name = "Aeronautics Couriers"
+filename = "aerocouriers-0.3.3.jar"
+side = "client"
+
+[download]
+url = "https://mediafilez.forgecdn.net/files/9419/85/aerocouriers-0.3.3.jar"
+hash-format = "sha256"
+hash = "87d05fa6a82346445915ef333dcde53891113dee24542e1aa8ecd43f9e9badec"

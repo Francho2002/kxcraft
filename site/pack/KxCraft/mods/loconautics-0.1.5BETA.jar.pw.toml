@@ -1,0 +1,8 @@
+name = "Create: Loconautics"
+filename = "loconautics-0.1.5BETA.jar"
+side = "client"
+
+[download]
+url = "https://cdn.modrinth.com/data/VeDZqxHa/versions/dG5XuXq7/loconautics-0.1.5BETA.jar"
+hash-format = "sha256"
+hash = "61b5cdc13288df2612ac6ed10459bc4c1625b14d6443834a492e9df56989ded9"

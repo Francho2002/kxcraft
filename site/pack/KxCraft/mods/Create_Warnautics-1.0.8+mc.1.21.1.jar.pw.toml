@@ -1,8 +1,0 @@
-name = "Create Warnautics"
-filename = "Create_Warnautics-1.0.8+mc.1.21.1.jar"
-side = "client"
-
-[download]
-url = "https://edge.forgecdn.net/files/8781/522/Create_Warnautics-1.0.8%2Bmc.1.21.1.jar"
-hash-format = "sha256"
-hash = "fa2dc2d204d3bb7b74a280ce7051e7b028ca98e3cfeaa877d98f8e52bfcc7311"

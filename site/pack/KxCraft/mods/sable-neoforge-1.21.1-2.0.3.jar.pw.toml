@@ -1,8 +1,0 @@
-name = "Sable"
-filename = "sable-neoforge-1.21.1-2.0.3.jar"
-side = "client"
-
-[download]
-url = "https://cdn.modrinth.com/data/T9PomCSv/versions/1L6XJqnY/sable-neoforge-1.21.1-2.0.3.jar"
-hash-format = "sha256"
-hash = "da6c3b66238586603d1dcaa2afb012d36815fbce0a2d5938fbb2936701d42279"
