@@ -918,8 +918,8 @@ hash = "464a4689259cf0bd00ea22305aef111e89ed5845db2ea77c757de606ac329537"
 metafile = true
 
 [[files]]
-file = "mods/sable-network-fix-0.1.1-dev.jar.pw.toml"
-hash = "9ffaf8f3c8e3c80ce0d91a57097d7de53eb892500c65926ca180a8e2ebac70a7"
+file = "mods/sable-network-fix-0.1.0-dev.jar.pw.toml"
+hash = "ef28f539b2f44e41a611b16ecbc906d1c9dc9285a39528fcd747c8eadade54b6"
 metafile = true
 
 [[files]]
